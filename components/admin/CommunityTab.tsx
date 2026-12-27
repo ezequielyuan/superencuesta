@@ -1,0 +1,125 @@
+"use client";
+
+import { Plus, Star, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { createCommunityPoll, deleteCommunityPoll, setCommunityActive, setFeatured } from "@/app/admin/actions";
+import { useCommunityStats } from "@/components/useCommunityStats";
+import { VOTE_DISTRICTS } from "@/lib/districts";
+import { fmtInt, fmtPct, fmtVotes } from "@/lib/format";
+import { communityBars, leaderOf } from "@/lib/results";
+import { AGE_RANGES, type CommunityPoll } from "@/lib/types";
+import { ColorInput, Field, Message } from "./ui";
+import { useAction } from "./useAction";
+
+const PALETTE = ["#0284C7", "#DC2626", "#D97706", "#16A34A", "#7C3AED", "#DB2777", "#0D9488", "#64748B"];
+
+export function CommunityTab({ polls }: { polls: CommunityPoll[] }) {
+  const [creating, setCreating] = useState(false);
+  const { pending, message, run } = useAction();
+  return (
+    <div className="grid gap-4">
+      {creating ? <CreateForm onClose={() => setCreating(false)} /> : (
+        <button type="button" className="btn btn-main justify-self-start" onClick={() => setCreating(true)}><Plus size={18} aria-hidden /> Nueva encuesta</button>
+      )}
+      <Message message={message} />
+      {!polls.length && <p className="text-mute">Todavía no creaste encuestas.</p>}
+      <ul className="grid gap-3">
+        {polls.map((p) => (
+          <li key={p.id} className="card p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <strong>{p.question}</strong>
+              <span className={`tag bg-raised ${p.is_active ? "text-ok" : "text-mute"}`}>{p.is_active ? "Activa" : "Desactivada"}</span>
+              {p.is_featured && <span className="tag bg-accent text-[#1b1400]">Destacada</span>}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setCommunityActive(p.id, !p.is_active), p.is_active ? "Encuesta desactivada." : "Encuesta activada.")}>{p.is_active ? "Desactivar" : "Activar"}</button>
+              {!p.is_featured && <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setFeatured(p.id), "Ahora es la encuesta destacada.")}><Star size={16} aria-hidden /> Destacar</button>}
+              <button type="button" className="btn text-danger" disabled={pending} onClick={() => confirm(`¿Eliminar "${p.question}" y todos sus votos? No se puede deshacer.`) && run(() => deleteCommunityPoll(p.id), "Encuesta eliminada.")}>Eliminar</button>
+            </div>
+            {p.is_active ? <Breakdown poll={p} /> : <p className="mt-3 text-sm text-mute">Activala para ver el desglose de votos.</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Breakdown({ poll }: { poll: CommunityPoll }) {
+  const { stats, failed } = useCommunityStats(poll.id);
+  if (!stats) return <p className="mt-3 text-sm text-mute">{failed ? "No se pudieron cargar los votos." : "Cargando votos…"}</p>;
+  const all = communityBars(poll, stats, {});
+  const row = (label: string, filter: { district?: string; age?: string }) => {
+    const { bars, total } = communityBars(poll, stats, filter);
+    return { label, total, leader: leaderOf(bars) };
+  };
+  const byAge = AGE_RANGES.map((a) => row(a, { age: a }));
+  const byPlace = VOTE_DISTRICTS.map((d) => row(d.name, { district: d.id })).filter((r) => r.total).sort((a, b) => b.total - a.total);
+  return (
+    <details className="mt-3 border-t border-line pt-3">
+      <summary className="min-h-8 text-sm font-semibold">{fmtVotes(all.total)}{all.total > 0 && ", ver desglose"}</summary>
+      {all.total > 0 && (
+        <div className="mt-2 grid gap-5 md:grid-cols-2">
+          <StatTable title="Por edad" rows={byAge} />
+          <StatTable title="Por provincia" rows={byPlace} />
+        </div>
+      )}
+    </details>
+  );
+}
+
+function StatTable({ title, rows }: { title: string; rows: { label: string; total: number; leader: ReturnType<typeof leaderOf> }[] }) {
+  return (
+    <table className="w-full self-start text-left text-sm">
+      <thead className="text-mute">
+        <tr><th className="py-1 font-medium">{title}</th><th className="px-2 text-right font-medium">Votos</th><th className="font-medium">Primero</th></tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.label} className="border-t border-line">
+            <td className="py-1.5">{r.label}</td>
+            <td className="px-2 text-right tabular-nums">{fmtInt(r.total)}</td>
+            <td>{r.leader ? `${r.leader.label} ${fmtPct(r.leader.pct)}` : "Sin votos"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function CreateForm({ onClose }: { onClose: () => void }) {
+  const [question, setQuestion] = useState("");
+  const [description, setDescription] = useState("");
+  const [options, setOptions] = useState([0, 1].map((i) => ({ label: "", color_hex: PALETTE[i] })));
+  const { pending, message, run } = useAction();
+  const setOpt = (i: number, patch: Partial<(typeof options)[number]>) => setOptions(options.map((o, j) => (j === i ? { ...o, ...patch } : o)));
+  return (
+    <form
+      className="card grid gap-4 p-4 sm:p-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => createCommunityPoll({ question, description, options }), "Encuesta creada.", onClose);
+      }}
+    >
+      <h2 className="text-xl font-bold">Nueva encuesta</h2>
+      <Field label="Pregunta"><input required maxLength={200} className="field" value={question} onChange={(e) => setQuestion(e.target.value)} /></Field>
+      <Field label="Descripción (opcional)"><input className="field" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 font-semibold">Opciones</legend>
+        {options.map((o, i) => (
+          <div key={i} className="flex gap-2">
+            <ColorInput label={`Color de la opción ${i + 1}`} value={o.color_hex} onChange={(color_hex) => setOpt(i, { color_hex })} />
+            <input aria-label={`Opción ${i + 1}`} maxLength={80} className="field" value={o.label} onChange={(e) => setOpt(i, { label: e.target.value })} />
+            {options.length > 2 && <button type="button" className="btn w-11 shrink-0 px-0 text-danger" aria-label={`Quitar opción ${i + 1}`} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Trash2 size={18} aria-hidden /></button>}
+          </div>
+        ))}
+        <button type="button" className="btn btn-alt justify-self-start" onClick={() => setOptions([...options, { label: "", color_hex: PALETTE[options.length % PALETTE.length] }])}><Plus size={16} aria-hidden /> Agregar opción</button>
+      </fieldset>
+      <p className="text-sm text-mute">Las opciones no se pueden cambiar después de crearla, para no alterar votos ya emitidos.</p>
+      <Message message={message} />
+      <div className="flex gap-2">
+        <button className="btn btn-main flex-1" disabled={pending}>{pending ? "Creando…" : "Crear encuesta"}</button>
+        <button type="button" className="btn btn-alt" onClick={onClose}>Cancelar</button>
+      </div>
+    </form>
+  );
+}

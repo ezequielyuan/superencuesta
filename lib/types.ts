@@ -1,0 +1,51 @@
+import type { Tables } from "./database.types";
+
+export type Candidate = Tables<"candidates">;
+
+export type PollResult = {
+  candidate_id: string | null;
+  custom_label: string | null;
+  label: string;
+  party: string | null;
+  color: string;
+  percentage: number;
+};
+
+export type Poll = Omit<Tables<"polls">, "category" | "created_at"> & { results: PollResult[] };
+
+export type CommunityOption = { id: string; label: string; color: string };
+
+export type CommunityPoll = Pick<
+  Tables<"community_polls">,
+  "id" | "slug" | "question" | "description" | "is_featured" | "is_active"
+> & { options: CommunityOption[] };
+
+export type VoteStat = Pick<Tables<"community_vote_stats">, "option_id" | "district_id" | "age_range" | "votes">;
+
+export const AGE_RANGES = ["16-24", "25-34", "35-49", "50-64", "65+"] as const;
+export type AgeRange = (typeof AGE_RANGES)[number];
+
+export type BannerSlot = "top" | "sidebar" | "bottom";
+export type Banner = {
+  id: string;
+  kind: "youtube" | "sponsor";
+  title: string;
+  url: string;
+  image_url: string;
+  slot: BannerSlot;
+  is_active: boolean;
+};
+export type Donations = { cafecito: string; mercadopago: string; ceneka: string };
+export type SiteSettings = { banners: Banner[]; donations: Donations; contactEmail: string };
+
+/** Una barra de resultados, venga de consultoras o de la comunidad. */
+export type Bar = { key: string; label: string; sub?: string | null; color: string; pct: number };
+
+export type ShareData = {
+  kicker: string;
+  title: string;
+  segment: string;
+  bars: Bar[];
+  footnote: string;
+  fileName: string;
+};

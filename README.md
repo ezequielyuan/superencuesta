@@ -1,0 +1,49 @@
+# SuperEncuesta
+
+Monitor de encuestas presidenciales Argentina 2027 y votaciones abiertas de la comunidad.
+Next.js (App Router), TypeScript, Tailwind CSS y Supabase.
+
+## Puesta en marcha
+
+1. Copiá `.env.example` a `.env.local` y completá las variables. Las mismas van en Vercel.
+2. `npm install`
+3. `npm run dev` para desarrollo, `npm run build` y `npm start` para producción.
+
+`VOTE_HASH_SECRET` es una cadena aleatoria larga. Si cambia, los dispositivos que ya votaron podrían volver a hacerlo.
+
+## Administración
+
+El panel `/admin` exige una cuenta de Supabase Auth con `app_metadata.role = "admin"`. Creá el usuario en
+Supabase (Authentication > Users) y después ejecutá en el SQL Editor:
+
+```sql
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"admin"}'
+where email = 'tu-correo';
+```
+
+## Rastreador de encuestas (IA)
+
+Busca notas de los últimos 7 días en Google News, extrae las encuestas presidenciales 2027 con la API de Anthropic y las guarda
+como borradores. Descarta las de gobernador, intendente y cargos legislativos.
+Nada se publica solo: se revisan y aprueban en `/admin`, en el filtro "Borradores".
+
+- Automático: `.github/workflows/fetch-polls.yml`, a las 11:00 y 21:00 de Argentina. En GitHub (Settings > Secrets and
+  variables > Actions) cargá `SITE_URL` (la URL del sitio, sin barra final) y `CRON_SECRET` (el mismo valor que en Vercel).
+- Manual: botón "Buscar nuevas encuestas (IA)" del panel, o
+  `curl -X POST "$SITE_URL/api/cron/fetch-polls" -H "Authorization: Bearer $CRON_SECRET"`.
+- Necesita `ANTHROPIC_API_KEY`, `CRON_SECRET` y `SUPABASE_SERVICE_ROLE_KEY`. `ANTHROPIC_MODEL` es opcional (por defecto, `claude-haiku-5-5`).
+- La tabla `tracked_articles` recuerda las notas ya analizadas, así no se pagan dos veces ni vuelve un borrador eliminado.
+
+## Estructura
+
+- `lib/poll-tracker`: lectura de noticias, extracción con IA, validación y guardado.
+
+- `app/api/vote`: único punto que escribe votos (service role). Valida, limita ráfagas y bloquea duplicados.
+- `app/api/results`: conteos agregados por provincia y edad, cacheados 5 segundos en el CDN.
+- `app/api/geo`: provincia aproximada según los headers de Vercel.
+- `components/`: mapa, panel de consultoras, votación, placas y panel admin (`components/admin`).
+- `proxy.ts`: protege `/admin` (es el nuevo nombre de `middleware.ts` en Next.js 16).
+- `supabase/migrations`: esquema, RLS y datos iniciales.
+
+El mapa usa límites del Instituto Geográfico Nacional, a partir de `argentina-map-react` (MIT).

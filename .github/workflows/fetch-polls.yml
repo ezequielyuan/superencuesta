@@ -1,0 +1,22 @@
+name: Buscar encuestas nuevas
+
+on:
+  schedule:
+    - cron: "0 14,0 * * *" # 11:00 y 21:00 en Argentina (UTC-3)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fetch-polls
+
+jobs:
+  fetch-polls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Ejecutar el rastreador
+        run: |
+          curl -X POST "${{ secrets.SITE_URL }}/api/cron/fetch-polls" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            --fail-with-body --silent --show-error --max-time 330

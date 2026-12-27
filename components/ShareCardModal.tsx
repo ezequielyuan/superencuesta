@@ -1,0 +1,159 @@
+"use client";
+
+import { Download, Share2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { fmtPct } from "@/lib/format";
+import { SITE_URL } from "@/lib/site";
+import type { ShareData } from "@/lib/types";
+
+const FORMATS = {
+  square: { label: "Cuadrado", hint: "1080x1080", w: 1080, h: 1080, scale: 0.27, maxBars: 5 },
+  story: { label: "Vertical", hint: "1080x1920", w: 1080, h: 1920, scale: 0.2, maxBars: 8 },
+} as const;
+type Format = keyof typeof FORMATS;
+
+export function ShareButton({ data, className = "btn btn-alt" }: { data: ShareData; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        <Share2 size={16} aria-hidden /> Crear placa
+      </button>
+      {open && <ShareCardModal data={data} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export function ShareCardModal({ data, onClose }: { data: ShareData; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const [format, setFormat] = useState<Format>("square");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const f = FORMATS[format];
+
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  async function run(mode: "download" | "share") {
+    if (!card.current) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { toBlob } = await import("html-to-image");
+      await document.fonts.ready;
+      const blob = await toBlob(card.current, { width: f.w, height: f.h, pixelRatio: 1, style: { transform: "none" } });
+      if (!blob) throw new Error("sin imagen");
+      const file = new File([blob], `${data.fileName}-${f.hint}.png`, { type: "image/png" });
+      if (mode === "share" && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: data.title });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") {
+        console.error(e);
+        setError("No se pudo generar la imagen. Probá de nuevo.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      onClick={(e) => e.target === dialog.current && onClose()}
+      aria-label="Crear placa para redes"
+      className="m-auto w-[min(94vw,26rem)] rounded-2xl border border-line bg-surface p-4 text-ink backdrop:bg-black/70"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">Placa para redes</h2>
+        <button type="button" onClick={onClose} className="btn w-11 px-0" aria-label="Cerrar">
+          <X size={20} aria-hidden />
+        </button>
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {(Object.keys(FORMATS) as Format[]).map((k) => (
+          <button key={k} type="button" aria-pressed={format === k} onClick={() => setFormat(k)} className={`btn flex-col gap-0 py-1.5 ${format === k ? "btn-main" : "btn-alt"}`}>
+            {FORMATS[k].label}
+            <span className="text-xs font-normal">{FORMATS[k].hint}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mx-auto my-4 overflow-hidden rounded-lg" style={{ width: f.w * f.scale, height: f.h * f.scale }}>
+        <div ref={card} style={{ width: f.w, height: f.h, transform: `scale(${f.scale})`, transformOrigin: "0 0" }}>
+          <CardArt data={data} tall={format === "story"} maxBars={f.maxBars} />
+        </div>
+      </div>
+
+      {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
+      <div className="grid grid-cols-[auto_1fr] gap-2">
+        <button type="button" disabled={busy} onClick={() => run("share")} className="btn btn-alt">
+          <Share2 size={16} aria-hidden /> Compartir
+        </button>
+        <button type="button" disabled={busy} onClick={() => run("download")} className="btn btn-main">
+          <Download size={16} aria-hidden /> {busy ? "Generando…" : "Descargar PNG"}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/** Arte de la placa en tamaño real. Colores fijos: sale igual en tema claro u oscuro. */
+function CardArt({ data, tall, maxBars }: { data: ShareData; tall: boolean; maxBars: number }) {
+  const bars = data.bars.slice(0, maxBars);
+  const max = Math.max(...bars.map((b) => b.pct), 1);
+  const host = new URL(SITE_URL).host;
+  return (
+    <div
+      style={{
+        width: "100%", height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column",
+        justifyContent: "space-between", padding: tall ? "210px 80px 250px" : "52px 72px 56px",
+        background: "#0b1220", color: "#eef2fa", borderTop: "18px solid #ffc52e",
+      }}
+    >
+      <div>
+        <div style={{ fontSize: 30, color: "#9fadc8", fontWeight: 600 }}>{data.kicker}</div>
+        <div style={{ fontSize: tall ? 80 : 54, fontWeight: 800, lineHeight: 1.08, marginTop: tall ? 14 : 8 }}>{data.title}</div>
+        <div style={{ display: "inline-block", marginTop: tall ? 24 : 18, padding: tall ? "8px 20px" : "5px 16px", borderRadius: 12, background: "#ffc52e", color: "#1b1400", fontSize: tall ? 40 : 28, fontWeight: 700 }}>
+          {data.segment}
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gap: tall ? 44 : 14 }}>
+        {bars.map((b) => (
+          <div key={b.key}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 24 }}>
+              <span style={{ fontSize: tall ? 46 : 33, fontWeight: 600 }}>{b.label}</span>
+              <span style={{ fontSize: tall ? 60 : 40, fontWeight: 800 }}>{fmtPct(b.pct)}</span>
+            </div>
+            <div style={{ height: tall ? 34 : 20, borderRadius: 99, background: "#1c2843", marginTop: tall ? 8 : 4, overflow: "hidden" }}>
+              <div style={{ width: `${(b.pct / max) * 100}%`, height: "100%", borderRadius: 99, background: b.color }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 40 }}>
+        <div style={{ fontSize: tall ? 30 : 25, color: "#9fadc8", lineHeight: 1.35, flex: 1 }}>{data.footnote}</div>
+        <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+          <div style={{ fontSize: tall ? 50 : 40 }}>
+            <span style={{ fontWeight: 500 }}>Super</span>
+            <span style={{ fontWeight: 800, color: "#ffc52e" }}>Encuesta</span>
+          </div>
+          {!host.startsWith("localhost") && <div style={{ fontSize: 24, color: "#9fadc8" }}>{host}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
