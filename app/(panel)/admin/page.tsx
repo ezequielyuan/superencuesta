@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { signOut } from "@/app/login/actions";
+import { signOut } from "@/app/(panel)/login/actions";
 import { AdminTabs } from "@/components/admin/AdminTabs";
 import { fetchCommunityPolls, fetchPolls, fetchSettings } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/server";
@@ -14,7 +14,10 @@ export default function AdminPage() {
     <div className="mx-auto max-w-4xl px-4 py-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="wide text-3xl font-extrabold">Administración</h1>
-        <form action={signOut}><button className="btn btn-alt">Salir</button></form>
+        <div className="flex gap-2">
+          <a href="/vivo" target="_blank" className="btn btn-alt">Pantalla en vivo</a>
+          <form action={signOut}><button className="btn btn-alt">Salir</button></form>
+        </div>
       </div>
       <Suspense fallback={<p className="mt-8 text-mute">Cargando panel…</p>}>
         <AdminContent />

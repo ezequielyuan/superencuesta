@@ -3,7 +3,7 @@
 import { ExternalLink, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { deletePoll, savePoll, setPollStatus, type PollInput } from "@/app/admin/actions";
+import { deletePoll, savePoll, setPollStatus, type PollInput } from "@/app/(panel)/admin/actions";
 import { DISTRICTS, districtName } from "@/lib/districts";
 import { fmtDate, fmtPct } from "@/lib/format";
 import { pollBars } from "@/lib/results";

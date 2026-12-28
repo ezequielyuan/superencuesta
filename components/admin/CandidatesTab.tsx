@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { deleteCandidate, saveCandidate } from "@/app/admin/actions";
+import { deleteCandidate, saveCandidate } from "@/app/(panel)/admin/actions";
 import type { Candidate } from "@/lib/types";
 import { ColorInput, Field, Message } from "./ui";
 import { useAction } from "./useAction";

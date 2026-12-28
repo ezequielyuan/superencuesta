@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { AdSlot } from "@/components/AdSlot";
+import { BannerSlot } from "@/components/BannerSlot";
+import { Explorer } from "@/components/Explorer";
+import { JsonLd } from "@/components/JsonLd";
+import { getCommunityFeed, getPolls } from "@/lib/data";
+import { datasetLd, graph, pageMeta, websiteLd } from "@/lib/seo";
+
+const TITLE = "SuperEncuesta | Encuestas presidenciales Argentina 2027";
+export const metadata: Metadata = {
+  ...pageMeta({
+    title: TITLE,
+    description: "Mapa interactivo con las encuestas presidenciales Argentina 2027 por provincia, ficha técnica de cada consultora y votación en vivo de la comunidad.",
+    path: "/",
+  }),
+  title: { absolute: TITLE },
+};
+
+export default async function HomePage() {
+  const [polls, community] = await Promise.all([getPolls(), getCommunityFeed()]);
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <JsonLd
+        data={graph(
+          websiteLd(),
+          datasetLd({
+            name: "Monitor de Encuestas Presidenciales Argentina 2027",
+            description: "Recopilación de encuestas de intención de voto para la elección presidencial argentina de 2027, a nivel nacional y por provincia, con la ficha técnica de cada consultora: fecha, cantidad de casos, margen de error, metodología y fuente.",
+            path: "/",
+            place: "Argentina",
+            polls,
+          }),
+        )}
+      />
+      <BannerSlot slot="top" />
+      <div className="mb-6 mt-2 max-w-3xl">
+        <h1 className="wide text-3xl font-extrabold leading-tight sm:text-5xl">Presidenciales 2027, provincia por provincia</h1>
+        <p className="mt-3 text-mute sm:text-lg">Tocá tu provincia para ver qué dicen las consultoras y qué vota la gente.</p>
+      </div>
+      <AdSlot slot="top" />
+      <Explorer polls={polls} community={community.polls.find((p) => p.is_featured) ?? null} cards={community.polls} at={community.at} aside={<BannerSlot slot="sidebar" />} />
+      <AdSlot slot="bottom" />
+      <div className="mt-10"><BannerSlot slot="bottom" /></div>
+    </div>
+  );
+}

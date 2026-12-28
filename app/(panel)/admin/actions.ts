@@ -2,11 +2,12 @@
 
 import { updateTag } from "next/cache";
 import { PUBLIC_TAG } from "@/lib/data";
+import { invalidAdsTxtLine, parseAdClient, parseAdSlot } from "@/lib/adsense";
 import { DISTRICT_BY_ID } from "@/lib/districts";
 import { isHttpUrl, slugify } from "@/lib/format";
 import { fromArgentinaInput } from "@/lib/poll-schedule";
 import { adminClient } from "@/lib/supabase/server";
-import type { Banner, Donations } from "@/lib/types";
+import type { SiteSettings } from "@/lib/types";
 
 export type Result = { ok: true } | { ok: false; error: string };
 type Db = NonNullable<Awaited<ReturnType<typeof adminClient>>>;
@@ -176,7 +177,7 @@ export async function deleteCandidate(id: string) {
 
 // ---------- Banners y links ----------
 
-export async function saveSettings(input: { banners: Banner[]; donations: Donations; contactEmail: string }): Promise<Result> {
+export async function saveSettings(input: SiteSettings): Promise<Result> {
   const donations = {
     cafecito: text(input.donations.cafecito, 500),
     mercadopago: text(input.donations.mercadopago, 500),
@@ -196,8 +197,17 @@ export async function saveSettings(input: { banners: Banner[]; donations: Donati
   if (banners.some((b) => b.image_url && !isHttpUrl(b.image_url))) return err("La imagen del banner tiene que ser un enlace que empiece con https://");
   const email = text(input.contactEmail, 200);
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return err("El correo de contacto no es válido.");
+  const adsTxt = text(input.adsTxt, 20_000).replace(/\r\n?/g, "\n");
+  const badLine = invalidAdsTxtLine(adsTxt);
+  if (badLine) return err(`Revisá esta línea de ads.txt: "${badLine.slice(0, 120)}". Tiene que ser como: google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0`);
+  const raw = { client: text(input.adsense?.client, 2000), slotTop: text(input.adsense?.slotTop, 2000), slotBottom: text(input.adsense?.slotBottom, 2000) };
+  const adsense = { client: parseAdClient(raw.client) ?? "", slotTop: parseAdSlot(raw.slotTop) ?? "", slotBottom: parseAdSlot(raw.slotBottom) ?? "" };
+  if (raw.client && !adsense.client) return err("El ID de AdSense no es válido. Tiene que ser ca-pub- seguido de 16 números.");
+  if ((raw.slotTop && !adsense.slotTop) || (raw.slotBottom && !adsense.slotBottom)) return err("El ID de un bloque de anuncios no es válido. Es el número que figura como data-ad-slot.");
   return mutate((db) =>
     db.from("site_settings").upsert([
+      { key: "ads_txt", value: adsTxt },
+      { key: "adsense", value: adsense },
       { key: "banners", value: banners },
       { key: "donations", value: donations },
       { key: "contact", value: { email } },

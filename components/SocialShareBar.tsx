@@ -2,18 +2,13 @@
 
 import { Check, Copy, ExternalLink, ImageDown } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { Phase } from "@/lib/poll-schedule";
 import { pollPlate, shareLinks, shareText } from "@/lib/share";
+import { SITE_URL } from "@/lib/site";
 import type { CommunityPoll, VoteStat } from "@/lib/types";
 import { BrandIcon } from "./BrandIcon";
 import { ShareCardModal } from "./ShareCardModal";
-
-const CONFIGURED = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
-const isLocal = (url: string) => /^https?:\/\/(localhost|127\.)/.test(url);
-/** NEXT_PUBLIC_SITE_URL, salvo que falte o haya quedado en localhost en el sitio publicado. */
-const siteUrl = () => (CONFIGURED && (!isLocal(CONFIGURED) || isLocal(location.origin)) ? CONFIGURED : location.origin);
-const never = () => () => {};
 
 async function copyText(text: string) {
   try {
@@ -39,7 +34,7 @@ type Props = {
 
 export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Props) {
   const path = `/encuestas/${poll.slug}`;
-  const url = useSyncExternalStore(never, siteUrl, () => CONFIGURED) + path;
+  const url = SITE_URL + path;
   const links = shareLinks(shareText(poll.question, phase), url);
   const [copied, setCopied] = useState(false);
   const [plate, setPlate] = useState<{ story: boolean; notice?: string } | null>(null);

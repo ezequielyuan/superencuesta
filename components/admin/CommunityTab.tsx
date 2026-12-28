@@ -2,7 +2,7 @@
 
 import { CalendarClock, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { createCommunityPoll, deleteCommunityPoll, setCommunityActive, setFeatured, updateCommunitySchedule } from "@/app/admin/actions";
+import { createCommunityPoll, deleteCommunityPoll, setCommunityActive, setFeatured, updateCommunitySchedule } from "@/app/(panel)/admin/actions";
 import { useCommunityStats } from "@/components/useCommunityStats";
 import { useNow } from "@/components/useNow";
 import { VOTE_DISTRICTS } from "@/lib/districts";

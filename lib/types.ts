@@ -11,13 +11,13 @@ export type PollResult = {
   percentage: number;
 };
 
-export type Poll = Omit<Tables<"polls">, "category" | "created_at"> & { results: PollResult[] };
+export type Poll = Omit<Tables<"polls">, "category"> & { results: PollResult[] };
 
 export type CommunityOption = { id: string; label: string; color: string };
 
 export type CommunityPoll = Pick<
   Tables<"community_polls">,
-  "id" | "slug" | "question" | "description" | "is_featured" | "is_active" | "badge_label" | "starts_at" | "ends_at"
+  "id" | "slug" | "question" | "description" | "is_featured" | "is_active" | "badge_label" | "starts_at" | "ends_at" | "created_at"
 > & { options: CommunityOption[] };
 
 export type VoteStat = Pick<Tables<"community_vote_stats">, "option_id" | "district_id" | "age_range" | "votes">;
@@ -36,7 +36,8 @@ export type Banner = {
   is_active: boolean;
 };
 export type Donations = { cafecito: string; mercadopago: string; ceneka: string };
-export type SiteSettings = { banners: Banner[]; donations: Donations; contactEmail: string };
+export type AdSense = { client: string; slotTop: string; slotBottom: string };
+export type SiteSettings = { banners: Banner[]; donations: Donations; contactEmail: string; adsTxt: string; adsense: AdSense };
 
 /** Una barra de resultados, venga de consultoras o de la comunidad. */
 export type Bar = { key: string; label: string; sub?: string | null; color: string; pct: number };

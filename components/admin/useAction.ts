@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { Result } from "@/app/admin/actions";
+import type { Result } from "@/app/(panel)/admin/actions";
 
 /** Ejecuta una server action mostrando estado y errores. El panel se refresca solo (updateTag). */
 export function useAction() {

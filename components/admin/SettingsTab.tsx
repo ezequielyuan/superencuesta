@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { saveSettings } from "@/app/admin/actions";
+import { saveSettings } from "@/app/(panel)/admin/actions";
 import type { Banner, SiteSettings } from "@/lib/types";
 import { Field, Message } from "./ui";
 import { useAction } from "./useAction";
@@ -61,6 +61,27 @@ export function SettingsTab({ settings }: { settings: SiteSettings }) {
         <Field label="Correo de contacto (se publica en /legal)">
           <input type="email" className="field" value={f.contactEmail} onChange={(e) => setF({ ...f, contactEmail: e.target.value })} />
         </Field>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">Google AdSense</h2>
+        <Field label="Contenido de ads.txt (Google AdSense)">
+          <textarea rows={4} maxLength={20000} spellCheck={false} className="field py-2 font-mono text-sm" placeholder="google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0" value={f.adsTxt} onChange={(e) => setF({ ...f, adsTxt: e.target.value })} />
+          <span>Se publica en /ads.txt.</span>
+        </Field>
+        <Field label="Script / ID de Google AdSense (ca-pub-...)">
+          <input spellCheck={false} className="field" placeholder="ca-pub-0000000000000000" value={f.adsense.client} onChange={(e) => setF({ ...f, adsense: { ...f.adsense, client: e.target.value } })} />
+          <span>Podés pegar el script completo: se guarda solo el ID. Vacío, el sitio no carga nada de Google.</span>
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="ID del bloque de arriba (opcional)">
+            <input spellCheck={false} className="field" placeholder="1234567890" value={f.adsense.slotTop} onChange={(e) => setF({ ...f, adsense: { ...f.adsense, slotTop: e.target.value } })} />
+          </Field>
+          <Field label="ID del bloque de abajo (opcional)">
+            <input spellCheck={false} className="field" placeholder="1234567890" value={f.adsense.slotBottom} onChange={(e) => setF({ ...f, adsense: { ...f.adsense, slotBottom: e.target.value } })} />
+          </Field>
+        </div>
+        <p className="text-sm text-mute">Con el ID de un bloque se reserva su espacio, de alto fijo, arriba o debajo del mapa y las encuestas. Google da esos números al crear un bloque de anuncios.</p>
       </section>
 
       <Message message={message} />

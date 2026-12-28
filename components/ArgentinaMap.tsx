@@ -10,6 +10,7 @@ type Props = {
   leaders: Record<string, Leader | null>;
   selected: string;
   onSelect: (id: string) => void;
+  className?: string;
 };
 
 /** Recuadros ampliados: distritos demasiado chicos o alejados para tocar en el celular. */
@@ -18,7 +19,7 @@ const INSETS = [
   { id: "TDF", label: "T. del Fuego y Malvinas", x: 566, y: 704, w: 186, h: 124, viewBox: "376 842 268 162", labelX: 576 },
 ];
 
-export function ArgentinaMap({ leaders, selected, onSelect }: Props) {
+export function ArgentinaMap({ leaders, selected, onSelect, className = "mx-auto h-auto max-h-[78dvh] w-full max-w-sm" }: Props) {
   const fill = (id: string) => leaders[id]?.color ?? "var(--map-empty)";
   const label = (id: string, name: string) => {
     const l = leaders[id];
@@ -41,7 +42,7 @@ export function ArgentinaMap({ leaders, selected, onSelect }: Props) {
   const order = [...PROVINCES].sort((a, b) => Number(a.id === selected) - Number(b.id === selected));
 
   return (
-    <svg viewBox="262 -6 500 1012" className="mx-auto block h-auto max-h-[78dvh] w-full max-w-sm select-none" role="group" aria-label="Mapa de Argentina por provincia">
+    <svg viewBox="262 -6 500 1012" className={`block select-none ${className}`} role="group" aria-label="Mapa de Argentina por provincia">
       {order.map((p) => (
         <path
           key={p.id}

@@ -41,6 +41,13 @@ Cada encuesta puede tener etiqueta, apertura y cierre de urnas (`/admin`, pesta�
 los votos fuera de horario y la base lo repite al guardar (`private.enforce_poll_schedule`). Las tarjetas cambian de estado solas.
 Una encuesta cerrada sigue visible con su resultado final hasta que se desactiva. Cada una tiene su página en `/encuestas/[slug]`.
 
+## SEO, AdSense y pantalla en vivo
+
+- `lib/site.ts` define la dirección única del sitio (`https://www.superencuesta.online` si falta `NEXT_PUBLIC_SITE_URL`).
+- `/ads.txt` y el ID de AdSense se cargan en `/admin`, pestaña Banners y links. El script no se incluye en `/vivo` ni en el panel.
+- Si cambia el texto de `/legal`, actualizá la fecha en `lib/legal.ts`.
+- `/vivo` es una pantalla limpia para OBS: `/vivo?encuesta=slug`, `/vivo?distrito=CBA` o ambas juntas para filtrar los votos por provincia.
+
 ## Compartir en redes
 
 `components/SocialShareBar.tsx` arma los links con `NEXT_PUBLIC_SITE_URL` (si falta, usa el dominio de la página). Instagram no tiene link

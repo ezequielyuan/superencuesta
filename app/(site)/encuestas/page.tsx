@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AdSlot } from "@/components/AdSlot";
 import { BannerSlot } from "@/components/BannerSlot";
 import { CommunityPollGrid } from "@/components/CommunityPollCard";
 import { getCommunityFeed, getPolls } from "@/lib/data";
 import { DISTRICT_BY_ID, districtName } from "@/lib/districts";
 import { fmtDate, fmtInt, fmtPct } from "@/lib/format";
 import { leaderOf, pollBars } from "@/lib/results";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Todas las encuestas",
+export const metadata: Metadata = pageMeta({
+  title: "Todas las Encuestas Presidenciales 2027 y Votaciones en Vivo",
   description: "Votá en las encuestas de la comunidad y consultá el archivo de encuestas presidenciales 2027 de consultoras.",
-  alternates: { canonical: "/encuestas" },
-};
+  path: "/encuestas",
+});
 
 export default async function PollsPage() {
   const [community, polls] = await Promise.all([getCommunityFeed(), getPolls()]);
@@ -19,6 +21,7 @@ export default async function PollsPage() {
     <div className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="wide mt-2 text-3xl font-extrabold sm:text-4xl">Encuestas</h1>
       <BannerSlot slot="top" />
+      <div className="mt-6"><AdSlot slot="top" /></div>
 
       <section className="mt-6" aria-labelledby="comunidad">
         <h2 id="comunidad" className="mb-4 text-xl font-bold">Votá en la comunidad</h2>
@@ -56,6 +59,7 @@ export default async function PollsPage() {
           <p className="text-mute">Todavía no hay encuestas publicadas.</p>
         )}
       </section>
+      <AdSlot slot="bottom" />
     </div>
   );
 }
