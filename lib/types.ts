@@ -47,5 +47,7 @@ export type ShareData = {
   segment: string;
   bars: Bar[];
   footnote: string;
+  /** Placa de invitación: lista las opciones sin porcentajes. */
+  optionsOnly?: boolean;
   fileName: string;
 };

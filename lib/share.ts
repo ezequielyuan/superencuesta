@@ -1,0 +1,36 @@
+import { fmtDayTime, fmtWindow, type Phase } from "./poll-schedule";
+import { fmtVotes } from "./format";
+import { communityBars } from "./results";
+import type { CommunityPoll, ShareData, VoteStat } from "./types";
+
+export function shareText(question: string, phase: Phase) {
+  if (phase === "scheduled") return `⏰ Agendalo: ${question} — Abren las urnas en SuperEncuesta 👇`;
+  if (phase === "closed") return `📊 Resultados finales en SuperEncuesta: ${question} 👇`;
+  return `🗳 ¡Votá ahora en SuperEncuesta! ${question} — 1 voto por dispositivo 👇`;
+}
+
+export function shareLinks(text: string, url: string) {
+  return {
+    whatsapp: `https://api.whatsapp.com/send?text=${encodeURIComponent(`${text} ${url}`)}`,
+    x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+  };
+}
+
+/** Placa para difundir la encuesta: invita a votar y, con las urnas cerradas, muestra el resultado final. */
+export function pollPlate(poll: CommunityPoll, phase: Phase, stats: VoteStat[] | null): ShareData {
+  const { bars, total } = communityBars(poll, stats ?? [], {});
+  const base = { title: poll.question, fileName: `superencuesta-${poll.slug}` };
+  if (phase === "closed" && total) {
+    return { ...base, kicker: "Resultado final · Votación de la comunidad", segment: "Total general", bars, footnote: `${fmtVotes(total)}. Consulta abierta, no es una muestra representativa.` };
+  }
+  const when = fmtWindow(poll);
+  return {
+    ...base,
+    kicker: "Votación de la comunidad",
+    segment: phase === "scheduled" ? `Abre el ${fmtDayTime(poll.starts_at!)}` : phase === "open" ? "¡Votá ahora!" : "Urnas cerradas",
+    bars: poll.options.map((o) => ({ key: o.id, label: o.label, color: o.color, pct: 0 })),
+    optionsOnly: true,
+    footnote: `${when ? `Urnas: ${when} (hora argentina). ` : ""}1 voto por dispositivo. Consulta abierta, no es una muestra representativa.`,
+  };
+}

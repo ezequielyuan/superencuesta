@@ -41,6 +41,11 @@ Cada encuesta puede tener etiqueta, apertura y cierre de urnas (`/admin`, pesta�
 los votos fuera de horario y la base lo repite al guardar (`private.enforce_poll_schedule`). Las tarjetas cambian de estado solas.
 Una encuesta cerrada sigue visible con su resultado final hasta que se desactiva. Cada una tiene su página en `/encuestas/[slug]`.
 
+## Compartir en redes
+
+`components/SocialShareBar.tsx` arma los links con `NEXT_PUBLIC_SITE_URL` (si falta, usa el dominio de la página). Instagram no tiene link
+para publicar desde la web: el botón copia el link y abre la placa vertical para compartirla o descargarla.
+
 ## Protección de la votación
 
 - Ubicación: sale solo de los headers de Vercel (`x-vercel-ip-*`). En local no existen y el voto queda sin provincia.

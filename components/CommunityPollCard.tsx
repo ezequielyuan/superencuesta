@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, ExternalLink, Link2, Lock, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import { Check, Lock, ShieldCheck } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { browserFingerprint } from "@/lib/fingerprint";
 import { fmtCountdown, fmtDayTime, fmtWhen, pollPhase, sortBySchedule, type Phase } from "@/lib/poll-schedule";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile-config";
 import type { CommunityPoll } from "@/lib/types";
 import { CommunityResults } from "./CommunityResults";
+import { SocialShareBar } from "./SocialShareBar";
 import { Turnstile } from "./Turnstile";
 import { useCommunityStats, type LiveStats } from "./useCommunityStats";
 import { useNow } from "./useNow";
@@ -74,7 +74,8 @@ function PollCard({ poll, now, live, district, onDistrictChange, single }: CardP
   const [peek, setPeek] = useState(false);
   const [notice, setNotice] = useState("");
   const phase = pollPhase(poll, now);
-  const href = `/encuestas/${poll.slug}`;
+  const resultsShown = phase === "closed" || (phase === "open" && (voted || peek));
+  const hasVotes = !!live.stats?.some((s) => s.votes > 0);
   const Title = single ? "h1" : "h3";
   const results = <CommunityResults poll={poll} live={live} district={district} onDistrictChange={onDistrictChange} final={phase === "closed"} />;
 
@@ -115,10 +116,7 @@ function PollCard({ poll, now, live, district, onDistrictChange, single }: CardP
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-        <CopyLink path={href} />
-        {!single && <Link href={href} className="btn btn-alt flex-1"><ExternalLink size={16} aria-hidden /> Abrir tarjeta</Link>}
-      </div>
+      <SocialShareBar poll={poll} phase={phase} stats={live.stats} showDetail={!single} showPlate={!(resultsShown && hasVotes)} />
     </article>
   );
 }
@@ -153,25 +151,6 @@ function Clock({ poll, phase, now }: { poll: CommunityPoll; phase: Phase; now: n
     <p className={line}>
       Cierra {fmtWhen(poll.ends_at, now)} · <strong className="text-ink">Quedan {fmtCountdown(Date.parse(poll.ends_at) - now)}</strong>
     </p>
-  );
-}
-
-function CopyLink({ path }: { path: string }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    const url = location.origin + path;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      prompt("Copiá el link:", url); // navegadores que no dan acceso al portapapeles
-    }
-  }
-  return (
-    <button type="button" className="btn btn-alt flex-1" onClick={() => void copy()}>
-      {copied ? <Check size={16} aria-hidden /> : <Link2 size={16} aria-hidden />} <span aria-live="polite">{copied ? "Link copiado" : "Copiar link"}</span>
-    </button>
   );
 }
 
