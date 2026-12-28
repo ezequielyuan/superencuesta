@@ -35,6 +35,12 @@ Nada se publica solo: se revisan y aprueban en `/admin`, en el filtro "Borradore
 - Necesita `ANTHROPIC_API_KEY`, `CRON_SECRET` y `SUPABASE_SERVICE_ROLE_KEY`. `ANTHROPIC_MODEL` es opcional (por defecto, `claude-haiku-5-5`).
 - La tabla `tracked_articles` recuerda las notas ya analizadas, así no se pagan dos veces ni vuelve un borrador eliminado.
 
+## Horario de las encuestas de la comunidad
+
+Cada encuesta puede tener etiqueta, apertura y cierre de urnas (`/admin`, pestaña Comunidad), siempre en hora argentina. La API rechaza
+los votos fuera de horario y la base lo repite al guardar (`private.enforce_poll_schedule`). Las tarjetas cambian de estado solas.
+Una encuesta cerrada sigue visible con su resultado final hasta que se desactiva. Cada una tiene su página en `/encuestas/[slug]`.
+
 ## Protección de la votación
 
 - Ubicación: sale solo de los headers de Vercel (`x-vercel-ip-*`). En local no existen y el voto queda sin provincia.

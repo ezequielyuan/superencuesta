@@ -9,13 +9,13 @@ import { SettingsTab } from "./SettingsTab";
 
 const TABS = ["Encuestas 2027", "Comunidad", "Candidatos", "Banners y links"] as const;
 
-type Props = { polls: Poll[]; community: CommunityPoll[]; candidates: Candidate[]; settings: SiteSettings };
+type Props = { polls: Poll[]; community: CommunityPoll[]; at: number; candidates: Candidate[]; settings: SiteSettings };
 
-export function AdminTabs({ polls, community, candidates, settings }: Props) {
+export function AdminTabs({ polls, community, at, candidates, settings }: Props) {
   const [tab, setTab] = useState(0);
   const panels = [
     <PollsTab key="p" polls={polls} candidates={candidates} />,
-    <CommunityTab key="c" polls={community} />,
+    <CommunityTab key="c" polls={community} at={at} />,
     <CandidatesTab key="k" candidates={candidates} />,
     <SettingsTab key="s" settings={settings} />,
   ];

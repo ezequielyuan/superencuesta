@@ -80,6 +80,9 @@ export type Database = {
       }
       community_polls: {
         Row: {
+          badge_label: string | null
+          ends_at: string | null
+          starts_at: string | null
           created_at: string
           description: string | null
           id: string
@@ -90,6 +93,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          badge_label?: string | null
+          ends_at?: string | null
+          starts_at?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -99,6 +105,9 @@ export type Database = {
           slug: string
         }
         Update: {
+          badge_label?: string | null
+          ends_at?: string | null
+          starts_at?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -377,6 +386,9 @@ export type Database = {
       vote_audit: { Args: { p_poll: string }; Returns: Json }
       create_community_poll: {
         Args: {
+          p_badge_label?: string
+          p_ends_at?: string
+          p_starts_at?: string
           p_description: string
           p_options: Json
           p_question: string

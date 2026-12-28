@@ -35,7 +35,7 @@ export async function fetchPolls(db: Client): Promise<Poll[]> {
 export async function fetchCommunityPolls(db: Client): Promise<CommunityPoll[]> {
   const { data, error } = await db
     .from("community_polls")
-    .select("id,slug,question,description,is_featured,is_active,community_options!community_options_community_poll_id_fkey(id,label,color_hex,display_order)")
+    .select("id,slug,question,description,is_featured,is_active,badge_label,starts_at,ends_at,community_options!community_options_community_poll_id_fkey(id,label,color_hex,display_order)")
     .order("is_featured", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw new Error(`community_polls: ${error.message}`);
@@ -65,11 +65,12 @@ export async function getPolls() {
   return fetchPolls(publicClient());
 }
 
-export async function getCommunityPolls() {
+/** Encuestas activas y la hora en que se leyeron, que usan las tarjetas hasta que arranca el reloj del navegador. */
+export async function getCommunityFeed() {
   "use cache";
   cacheLife("minutes");
   cacheTag(PUBLIC_TAG);
-  return fetchCommunityPolls(publicClient());
+  return { polls: await fetchCommunityPolls(publicClient()), at: Date.now() };
 }
 
 export async function getSettings() {

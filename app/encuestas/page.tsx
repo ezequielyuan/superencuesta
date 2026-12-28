@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BannerSlot } from "@/components/BannerSlot";
-import { StandaloneCommunityPoll } from "@/components/CommunityPollCard";
-import { getCommunityPolls, getPolls } from "@/lib/data";
+import { CommunityPollGrid } from "@/components/CommunityPollCard";
+import { getCommunityFeed, getPolls } from "@/lib/data";
 import { DISTRICT_BY_ID, districtName } from "@/lib/districts";
 import { fmtDate, fmtInt, fmtPct } from "@/lib/format";
 import { leaderOf, pollBars } from "@/lib/results";
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PollsPage() {
-  const [community, polls] = await Promise.all([getCommunityPolls(), getPolls()]);
+  const [community, polls] = await Promise.all([getCommunityFeed(), getPolls()]);
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="wide mt-2 text-3xl font-extrabold sm:text-4xl">Encuestas</h1>
@@ -22,15 +22,7 @@ export default async function PollsPage() {
 
       <section className="mt-6" aria-labelledby="comunidad">
         <h2 id="comunidad" className="mb-4 text-xl font-bold">Votá en la comunidad</h2>
-        {community.length ? (
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            {community.map((p) => (
-              <div key={p.id} id={p.slug}><StandaloneCommunityPoll poll={p} /></div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-mute">No hay votaciones abiertas en este momento.</p>
-        )}
+        <CommunityPollGrid polls={community.polls} at={community.at} />
       </section>
 
       <section className="mt-12" aria-labelledby="archivo">

@@ -1,11 +1,20 @@
 import { createHmac } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { readGeo } from "@/lib/geo";
+import { pollPhase } from "@/lib/poll-schedule";
 import { serviceClient } from "@/lib/supabase/service";
 import { turnstileStatus, verifyTurnstile } from "@/lib/turnstile";
 import { clientIp, isBotUserAgent, isOwnOrigin, networkOf } from "@/lib/vote-guard";
 
 const UUID = /^[0-9a-f-]{36}$/i;
+
+const CLOSED = {
+  inactive: "Esta encuesta no está activa.",
+  not_open: "Las urnas todavía no abrieron para esta encuesta.",
+  closed: "Las urnas ya cerraron. No se admiten más votos.",
+};
+/** Errores del trigger private.enforce_poll_schedule, que repite el control al guardar. */
+const DB_CLOSED: Record<string, keyof typeof CLOSED> = { SE002: "inactive", SE003: "not_open", SE004: "closed" };
 
 const fail = (error: string, status: number, code?: string) => NextResponse.json({ error, code }, { status });
 
@@ -33,6 +42,16 @@ export async function POST(request: NextRequest) {
   if (!UUID.test(pollId) || !UUID.test(optionId)) return fail("Elegí una opción.", 400);
   if (!/^[0-9a-f]{6,64}$/i.test(fingerprint)) return fail("No pudimos validar tu dispositivo.", 400);
 
+  const { data: poll, error: pollError } = await db.from("community_polls").select("is_active,starts_at,ends_at").eq("id", pollId).maybeSingle();
+  if (pollError) {
+    console.error("vote poll", pollError);
+    return fail("No pudimos registrar tu voto. Probá de nuevo.", 502);
+  }
+  const notOpen = (code: keyof typeof CLOSED) => fail(CLOSED[code], 403, code);
+  if (!poll?.is_active) return notOpen("inactive");
+  const phase = pollPhase(poll, Date.now());
+  if (phase !== "open") return notOpen(phase === "scheduled" ? "not_open" : "closed");
+
   const cookieName = `se_voto_${pollId}`;
   const duplicate = () => {
     const res = fail("Este dispositivo ya votó en esta encuesta.", 409, "already_voted");
@@ -48,20 +67,13 @@ export async function POST(request: NextRequest) {
     if (check === "unavailable") return fail("La verificación no está disponible en este momento. Probá en unos minutos.", 503, "turnstile");
   }
 
-  const { data: poll, error: pollError } = await db.from("community_polls").select("is_active").eq("id", pollId).maybeSingle();
-  if (pollError) {
-    console.error("vote poll", pollError);
-    return fail("No pudimos registrar tu voto. Probá de nuevo.", 502);
-  }
-  if (!poll?.is_active) return fail("Esta encuesta está cerrada.", 410, "closed");
-
   // La IP nunca se guarda en claro: solo HMAC-SHA256 irreversibles, distintos para cada encuesta.
   const hmac = (value: string) => createHmac("sha256", secret).update(`${pollId}|${value}`).digest("hex");
   const network = networkOf(ip);
   // La ubicación sale solo de los headers de Vercel. Nada de lo que mande el navegador la modifica.
   const geo = readGeo(request.headers);
 
-  // En la misma transacción, la base aplica el límite de votos por red y actualiza los conteos.
+  // En la misma transacción, la base vuelve a controlar el horario, aplica el límite de votos por red y actualiza los conteos.
   const { error } = await db.from("community_votes").insert({
     community_poll_id: pollId,
     option_id: optionId,
@@ -72,6 +84,7 @@ export async function POST(request: NextRequest) {
     ip_hash: hmac(`ip|${network}`),
   });
   if (error?.code === "23505") return duplicate();
+  if (error && DB_CLOSED[error.code]) return notOpen(DB_CLOSED[error.code]);
   if (error?.code === "SE001") {
     return fail("Ya se registró el máximo de votos permitido desde esta conexión a internet.", 429, "ip_limit");
   }

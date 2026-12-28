@@ -17,7 +17,7 @@ export type CommunityOption = { id: string; label: string; color: string };
 
 export type CommunityPoll = Pick<
   Tables<"community_polls">,
-  "id" | "slug" | "question" | "description" | "is_featured" | "is_active"
+  "id" | "slug" | "question" | "description" | "is_featured" | "is_active" | "badge_label" | "starts_at" | "ends_at"
 > & { options: CommunityOption[] };
 
 export type VoteStat = Pick<Tables<"community_vote_stats">, "option_id" | "district_id" | "age_range" | "votes">;

@@ -4,6 +4,7 @@ import { updateTag } from "next/cache";
 import { PUBLIC_TAG } from "@/lib/data";
 import { DISTRICT_BY_ID } from "@/lib/districts";
 import { isHttpUrl, slugify } from "@/lib/format";
+import { fromArgentinaInput } from "@/lib/poll-schedule";
 import { adminClient } from "@/lib/supabase/server";
 import type { Banner, Donations } from "@/lib/types";
 
@@ -94,7 +95,25 @@ export async function deletePoll(id: string) {
 
 // ---------- Encuestas de la comunidad ----------
 
-export async function createCommunityPoll(input: { question: string; description: string; options: { label: string; color_hex: string }[] }): Promise<Result> {
+type ScheduleInput = { badge_label: string; starts_at: string; ends_at: string };
+
+/** Las fechas llegan como texto en hora argentina y se guardan en UTC. */
+function parseSchedule(input: ScheduleInput) {
+  const starts_at = input.starts_at ? fromArgentinaInput(input.starts_at) : null;
+  const ends_at = input.ends_at ? fromArgentinaInput(input.ends_at) : null;
+  if (input.starts_at && !starts_at) return "La fecha de apertura no es válida.";
+  if (input.ends_at && !ends_at) return "La fecha de cierre no es válida.";
+  if (starts_at && ends_at && ends_at <= starts_at) return "El cierre tiene que ser posterior a la apertura.";
+  return { badge_label: text(input.badge_label, 40).toUpperCase() || null, starts_at, ends_at };
+}
+
+export async function updateCommunitySchedule(id: string, input: ScheduleInput): Promise<Result> {
+  const schedule = parseSchedule(input);
+  if (typeof schedule === "string") return err(schedule);
+  return mutate((db) => db.from("community_polls").update(schedule).eq("id", id));
+}
+
+export async function createCommunityPoll(input: ScheduleInput & { question: string; description: string; options: { label: string; color_hex: string }[] }): Promise<Result> {
   const question = text(input.question, 200);
   const slug = slugify(question);
   if (!slug) return err("Escribí la pregunta.");
@@ -102,9 +121,26 @@ export async function createCommunityPoll(input: { question: string; description
   if (options.length < 2) return err("Cargá al menos dos opciones.");
   if (new Set(options.map((o) => o.label.toLowerCase())).size !== options.length) return err("Hay opciones repetidas.");
   if (options.some((o) => !HEX.test(o.color_hex))) return err("Hay un color inválido.");
-  return mutate((db) =>
-    db.rpc("create_community_poll", { p_slug: slug, p_question: question, p_description: text(input.description), p_options: options }),
-  );
+  const schedule = parseSchedule(input);
+  if (typeof schedule === "string") return err(schedule);
+  if (schedule.ends_at && Date.parse(schedule.ends_at) <= Date.now()) return err("El cierre ya pasó. Elegí una fecha futura.");
+  return mutate(async (db) => {
+    // La misma pregunta se puede repetir en otra jornada: "pregunta", "pregunta-2", "pregunta-3"...
+    const { data, error } = await db.from("community_polls").select("slug").like("slug", `${slug}%`);
+    if (error) return { error };
+    const taken = new Set(data.map((p) => p.slug));
+    let free = slug;
+    for (let n = 2; taken.has(free); n++) free = `${slug}-${n}`;
+    return db.rpc("create_community_poll", {
+      p_slug: free,
+      p_question: question,
+      p_description: text(input.description),
+      p_options: options,
+      p_badge_label: schedule.badge_label ?? undefined,
+      p_starts_at: schedule.starts_at ?? undefined,
+      p_ends_at: schedule.ends_at ?? undefined,
+    });
+  });
 }
 
 export async function setCommunityActive(id: string, is_active: boolean) {

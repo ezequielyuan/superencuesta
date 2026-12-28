@@ -28,6 +28,7 @@ async function AdminContent() {
   // proxy.ts ya filtró, pero la página vuelve a verificar antes de leer borradores.
   const db = await adminClient();
   if (!db) redirect("/login");
+  const at = new Date().getTime();
   const [polls, community, settings, candidates] = await Promise.all([
     fetchPolls(db),
     fetchCommunityPolls(db),
@@ -35,5 +36,5 @@ async function AdminContent() {
     db.from("candidates").select("*").order("display_order").order("name"),
   ]);
   if (candidates.error) throw new Error(candidates.error.message);
-  return <AdminTabs polls={polls} community={community} settings={settings} candidates={candidates.data} />;
+  return <AdminTabs polls={polls} community={community} at={at} settings={settings} candidates={candidates.data} />;
 }

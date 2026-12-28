@@ -7,16 +7,17 @@ import { DISTRICT_BY_ID, districtName, PROVINCES } from "@/lib/districts";
 import { communityBars, leaderOf, pollBars, type Leader } from "@/lib/results";
 import type { CommunityPoll, Poll } from "@/lib/types";
 import { ArgentinaMap } from "./ArgentinaMap";
-import { CommunityPollCard } from "./CommunityPollCard";
+import { CommunityPollGrid } from "./CommunityPollCard";
 import { CommunityResults } from "./CommunityResults";
 import { PollDetailPanel } from "./PollDetailPanel";
 import { useCommunityStats } from "./useCommunityStats";
 
 type Mode = "consultoras" | "comunidad";
-type Props = { polls: Poll[]; community: CommunityPoll | null; initialDistrict?: string; aside?: ReactNode };
+/** `community` es la destacada, la que pinta el mapa. `cards` son las que se pueden votar abajo. */
+type Props = { polls: Poll[]; community: CommunityPoll | null; cards: CommunityPoll[]; at: number; initialDistrict?: string; aside?: ReactNode };
 
 /** Mapa + panel + votación: todo cambia en el cliente, sin recargar la página. */
-export function Explorer({ polls, community, initialDistrict = "NAC", aside }: Props) {
+export function Explorer({ polls, community, cards, at, initialDistrict = "NAC", aside }: Props) {
   const [mode, setMode] = useState<Mode>("consultoras");
   const [district, setDistrict] = useState(initialDistrict);
   const live = useCommunityStats(community?.id);
@@ -96,11 +97,11 @@ export function Explorer({ polls, community, initialDistrict = "NAC", aside }: P
         </div>
       </section>
 
-      {community && (
-        <section id="votar" className="mx-auto mt-12 max-w-2xl">
-          <h2 className="wide text-3xl font-extrabold">Votá vos</h2>
-          <p className="mb-4 mt-1 text-mute">Un voto por dispositivo, anónimo y sin registro.</p>
-          <CommunityPollCard poll={community} live={live} district={district} onDistrictChange={setDistrict} />
+      {cards.length > 0 && (
+        <section id="votar" className="mt-12">
+          <h2 className={`wide text-3xl font-extrabold ${cards.length > 1 ? "" : "mx-auto max-w-2xl"}`}>Votá vos</h2>
+          <p className={`mb-4 mt-1 text-mute ${cards.length > 1 ? "" : "mx-auto max-w-2xl"}`}>Un voto por dispositivo, anónimo y sin registro.</p>
+          <CommunityPollGrid polls={cards} at={at} shared={community ? { id: community.id, live, district, onDistrictChange: setDistrict } : undefined} />
         </section>
       )}
     </>

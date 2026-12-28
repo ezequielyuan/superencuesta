@@ -12,12 +12,12 @@ const FORMATS = {
 } as const;
 type Format = keyof typeof FORMATS;
 
-export function ShareButton({ data, className = "btn btn-alt" }: { data: ShareData; className?: string }) {
+export function ShareButton({ data, className = "btn btn-alt", label }: { data: ShareData; className?: string; label?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <Share2 size={16} aria-hidden /> Crear placa
+        {label ? <Download size={16} aria-hidden /> : <Share2 size={16} aria-hidden />} {label ?? "Crear placa"}
       </button>
       {open && <ShareCardModal data={data} onClose={() => setOpen(false)} />}
     </>

@@ -1,20 +1,25 @@
 "use client";
 
-import { Plus, Star, Trash2 } from "lucide-react";
+import { CalendarClock, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { createCommunityPoll, deleteCommunityPoll, setCommunityActive, setFeatured } from "@/app/admin/actions";
+import { createCommunityPoll, deleteCommunityPoll, setCommunityActive, setFeatured, updateCommunitySchedule } from "@/app/admin/actions";
 import { useCommunityStats } from "@/components/useCommunityStats";
+import { useNow } from "@/components/useNow";
 import { VOTE_DISTRICTS } from "@/lib/districts";
 import { fmtInt, fmtPct, fmtVotes } from "@/lib/format";
+import { fmtWindow } from "@/lib/poll-schedule";
 import { communityBars, leaderOf } from "@/lib/results";
 import { AGE_RANGES, type CommunityPoll } from "@/lib/types";
+import { EMPTY_SCHEDULE, phaseLabel, ScheduleFields, scheduleOf } from "./ScheduleFields";
 import { ColorInput, Field, Message } from "./ui";
 import { useAction } from "./useAction";
 import { VoteAudit } from "./VoteAudit";
 
 const PALETTE = ["#0284C7", "#DC2626", "#D97706", "#16A34A", "#7C3AED", "#DB2777", "#0D9488", "#64748B"];
 
-export function CommunityTab({ polls }: { polls: CommunityPoll[] }) {
+export function CommunityTab({ polls, at }: { polls: CommunityPoll[]; at: number }) {
+  const now = useNow(at);
+  const [editing, setEditing] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const { pending, message, run } = useAction();
   return (
@@ -29,20 +34,45 @@ export function CommunityTab({ polls }: { polls: CommunityPoll[] }) {
           <li key={p.id} className="card p-4">
             <div className="flex flex-wrap items-center gap-2">
               <strong>{p.question}</strong>
-              <span className={`tag bg-raised ${p.is_active ? "text-ok" : "text-mute"}`}>{p.is_active ? "Activa" : "Desactivada"}</span>
+              <span className={`tag bg-raised ${p.is_active ? "text-ok" : "text-mute"}`}>{p.is_active ? phaseLabel(p, now) : "Desactivada"}</span>
+              {p.badge_label && <span className="tag bg-raised text-link">{p.badge_label}</span>}
               {p.is_featured && <span className="tag bg-accent text-[#1b1400]">Destacada</span>}
             </div>
+            <p className="mt-1 text-sm text-mute">{fmtWindow(p) ?? "Sin horario: abierta hasta que la desactives."}</p>
             <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn btn-alt" aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><CalendarClock size={16} aria-hidden /> Editar horario</button>
               <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setCommunityActive(p.id, !p.is_active), p.is_active ? "Encuesta desactivada." : "Encuesta activada.")}>{p.is_active ? "Desactivar" : "Activar"}</button>
               {!p.is_featured && <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setFeatured(p.id), "Ahora es la encuesta destacada.")}><Star size={16} aria-hidden /> Destacar</button>}
               <button type="button" className="btn text-danger" disabled={pending} onClick={() => confirm(`¿Eliminar "${p.question}" y todos sus votos? No se puede deshacer.`) && run(() => deleteCommunityPoll(p.id), "Encuesta eliminada.")}>Eliminar</button>
             </div>
+            {editing === p.id && <EditSchedule poll={p} onClose={() => setEditing(null)} />}
             {p.is_active ? <Breakdown poll={p} /> : <p className="mt-3 text-sm text-mute">Activala para ver el desglose de votos.</p>}
             <VoteAudit pollId={p.id} />
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+function EditSchedule({ poll, onClose }: { poll: CommunityPoll; onClose: () => void }) {
+  const [schedule, setSchedule] = useState(() => scheduleOf(poll));
+  const { pending, message, run } = useAction();
+  return (
+    <form
+      className="mt-3 grid gap-4 rounded-xl border border-line p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => updateCommunitySchedule(poll.id, schedule), "Horario guardado.", onClose);
+      }}
+    >
+      <ScheduleFields value={schedule} onChange={setSchedule} existing />
+      <Message message={message} />
+      <div className="flex gap-2">
+        <button className="btn btn-main flex-1" disabled={pending}>{pending ? "Guardando…" : "Guardar horario"}</button>
+        <button type="button" className="btn btn-alt" onClick={onClose}>Cancelar</button>
+      </div>
+    </form>
   );
 }
 
@@ -96,6 +126,7 @@ function CreateForm({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState("");
   const [description, setDescription] = useState("");
   const [options, setOptions] = useState([0, 1].map((i) => ({ label: "", color_hex: PALETTE[i] })));
+  const [schedule, setSchedule] = useState(EMPTY_SCHEDULE);
   const { pending, message, run } = useAction();
   const setOpt = (i: number, patch: Partial<(typeof options)[number]>) => setOptions(options.map((o, j) => (j === i ? { ...o, ...patch } : o)));
   return (
@@ -103,7 +134,7 @@ function CreateForm({ onClose }: { onClose: () => void }) {
       className="card grid gap-4 p-4 sm:p-6"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => createCommunityPoll({ question, description, options }), "Encuesta creada.", onClose);
+        run(() => createCommunityPoll({ question, description, options, ...schedule }), "Encuesta creada.", onClose);
       }}
     >
       <h2 className="text-xl font-bold">Nueva encuesta</h2>
@@ -120,6 +151,7 @@ function CreateForm({ onClose }: { onClose: () => void }) {
         ))}
         <button type="button" className="btn btn-alt justify-self-start" onClick={() => setOptions([...options, { label: "", color_hex: PALETTE[options.length % PALETTE.length] }])}><Plus size={16} aria-hidden /> Agregar opción</button>
       </fieldset>
+      <ScheduleFields value={schedule} onChange={setSchedule} />
       <p className="text-sm text-mute">Las opciones no se pueden cambiar después de crearla, para no alterar votos ya emitidos.</p>
       <Message message={message} />
       <div className="flex gap-2">

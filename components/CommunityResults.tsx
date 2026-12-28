@@ -1,9 +1,10 @@
 "use client";
 
+import { Trophy } from "lucide-react";
 import { useState } from "react";
 import { districtName, VOTE_DISTRICTS } from "@/lib/districts";
-import { fmtVotes } from "@/lib/format";
-import { communityBars } from "@/lib/results";
+import { fmtPct, fmtVotes } from "@/lib/format";
+import { communityBars, leaderOf } from "@/lib/results";
 import { AGE_RANGES, type CommunityPoll, type ShareData } from "@/lib/types";
 import { ResultBars } from "./ResultBars";
 import { ShareButton } from "./ShareCardModal";
@@ -15,10 +16,12 @@ type Props = {
   /** "NAC" = todas las provincias */
   district: string;
   onDistrictChange: (id: string) => void;
+  /** Urnas cerradas: destaca al ganador y la placa sale como resultado final. */
+  final?: boolean;
 };
 
 /** Barras en vivo de la comunidad con filtro por provincia, y por edad si hay votos que la tengan. */
-export function CommunityResults({ poll, live, district, onDistrictChange }: Props) {
+export function CommunityResults({ poll, live, district, onDistrictChange, final }: Props) {
   const [age, setAge] = useState("");
   const { stats, failed, refresh } = live;
 
@@ -27,16 +30,29 @@ export function CommunityResults({ poll, live, district, onDistrictChange }: Pro
   const place = district === "NAC" ? null : districtName(district);
   const segment = [place, age && `${age} años`].filter(Boolean).join(", ") || "Total general";
   const share: ShareData = {
-    kicker: "Resultados de la comunidad",
+    kicker: final ? "Resultado final · Votación de la comunidad" : "Resultados de la comunidad",
     title: poll.question,
     segment: place || age ? `Segmento: ${segment}` : segment,
     bars,
     footnote: `${fmtVotes(total)}. Consulta abierta, no es una muestra representativa.`,
-    fileName: `superencuesta-comunidad-${[district, age].filter(Boolean).join("-").toLowerCase().replace("+", "mas")}`,
+    fileName: `superencuesta-${final ? "resultado-final" : "comunidad"}-${[district, age].filter(Boolean).join("-").toLowerCase().replace("+", "mas")}`,
   };
+
+  const totals = final ? communityBars(poll, stats ?? [], {}).bars : [];
+  const winner = leaderOf(totals);
+  const tie = totals.length > 1 && totals[0].pct === totals[1].pct;
 
   return (
     <div className="grid gap-5">
+      {winner && (
+        <div className="flex items-center gap-3 rounded-xl border-2 p-4" style={{ borderColor: winner.color }}>
+          <Trophy size={28} className="shrink-0 text-link" aria-hidden />
+          <p className="min-w-0">
+            <span className="block text-sm text-mute">{tie ? "Sin ganador" : "Ganador"}</span>
+            <strong className="wide text-xl font-extrabold">{winner.label} <span className="tabular-nums">{fmtPct(winner.pct)}</span></strong>
+          </p>
+        </div>
+      )}
       <div className="grid gap-3">
         <label className="grid gap-1 text-sm text-mute">
           Provincia
@@ -70,16 +86,16 @@ export function CommunityResults({ poll, live, district, onDistrictChange }: Pro
         )
       ) : total === 0 ? (
         <p className="rounded-xl bg-raised p-5 text-sm text-mute">
-          Todavía no hay votos {place || age ? `en este segmento (${segment})` : "en esta encuesta. El primero puede ser el tuyo"}.
+          {final ? "No hubo votos" : "Todavía no hay votos"} {place || age ? `en este segmento (${segment})` : final ? "en esta encuesta" : "en esta encuesta. El primero puede ser el tuyo"}.
         </p>
       ) : (
         <>
           <ResultBars bars={bars} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-mute" aria-live="polite">
-              <strong className="text-ink">{fmtVotes(total)}</strong> en {segment}
+              <strong className="text-ink">{fmtVotes(total)}</strong> {final && (total === 1 ? "emitido " : "emitidos ")}en {segment}
             </p>
-            <ShareButton data={share} className="btn btn-main" />
+            <ShareButton data={share} className="btn btn-main" label={final ? "Descargar Placa de Resultado Final" : undefined} />
           </div>
         </>
       )}
