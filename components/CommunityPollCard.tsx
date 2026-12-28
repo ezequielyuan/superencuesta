@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, MapPin } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { districtName, VOTE_DISTRICTS } from "@/lib/districts";
+import { Check, ShieldCheck } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { browserFingerprint } from "@/lib/fingerprint";
-import { AGE_RANGES, type CommunityPoll } from "@/lib/types";
+import { TURNSTILE_SITE_KEY } from "@/lib/turnstile-config";
+import type { CommunityPoll } from "@/lib/types";
 import { CommunityResults } from "./CommunityResults";
+import { Turnstile } from "./Turnstile";
 import { useCommunityStats, type LiveStats } from "./useCommunityStats";
 
 const VOTED_EVENT = "se:voted";
@@ -80,25 +81,21 @@ export function CommunityPollCard({ poll, live, district, onDistrictChange }: Pr
 
 function VoteForm({ poll, onPeek, onDone }: { poll: CommunityPoll; onPeek: () => void; onDone: (message: string) => void }) {
   const [option, setOption] = useState("");
-  const [age, setAge] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
-  const [detected, setDetected] = useState<{ district_id: string | null; city: string | null } | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [website, setWebsite] = useState("");
+  const [token, setToken] = useState("");
+  const [attempt, setAttempt] = useState(0); // cada verificación sirve una sola vez
+  const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetch("/api/geo", { signal: ctrl.signal })
-      .then((r) => r.json())
-      .then(setDetected)
-      .catch(() => {}); // sin detección, la persona elige su provincia a mano
-    return () => ctrl.abort();
-  }, []);
+  const verifying = !!TURNSTILE_SITE_KEY && !!option && !token && !blocked;
+  const ready = !!option && (!TURNSTILE_SITE_KEY || !!token);
 
-  const district = picked ?? detected?.district_id ?? "";
-  const showSelect = editing || !district;
-  const missing = !option ? "Elegí una opción" : !age ? "Elegí tu edad" : !district ? "Elegí tu provincia" : "";
+  function verifyAgain() {
+    setToken("");
+    setBlocked(false);
+    setAttempt((n) => n + 1);
+  }
 
   async function submit() {
     setBusy(true);
@@ -107,14 +104,16 @@ function VoteForm({ poll, onPeek, onDone }: { poll: CommunityPoll; onPeek: () =>
       const res = await fetch("/api/vote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ poll_id: poll.id, option_id: option, district_id: district, age_range: age, fingerprint: browserFingerprint() }),
+        body: JSON.stringify({ poll_id: poll.id, option_id: option, fingerprint: browserFingerprint(), turnstile_token: token, website_url: website }),
       });
       const data = (await res.json()) as { error?: string; code?: string };
       if (res.ok) return onDone("¡Listo, tu voto ya cuenta! Así va la votación:");
       if (data.code === "already_voted") return onDone("Este dispositivo ya había votado en esta encuesta. Así va la votación:");
       setError(data.error ?? "No pudimos registrar tu voto. Probá de nuevo.");
+      verifyAgain();
     } catch {
       setError("No hay conexión. Revisá tu internet y probá de nuevo.");
+      verifyAgain();
     } finally {
       setBusy(false);
     }
@@ -122,10 +121,10 @@ function VoteForm({ poll, onPeek, onDone }: { poll: CommunityPoll; onPeek: () =>
 
   return (
     <form
-      className="grid gap-6"
+      className="relative grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!missing) void submit();
+        if (ready && !busy) void submit();
       }}
     >
       <fieldset>
@@ -146,53 +145,33 @@ function VoteForm({ poll, onPeek, onDone }: { poll: CommunityPoll; onPeek: () =>
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className="mb-2 font-semibold">Tu edad</legend>
-        <div className="grid grid-cols-5 gap-1.5">
-          {AGE_RANGES.map((a) => (
-            <button key={a} type="button" aria-pressed={age === a} onClick={() => setAge(a)} className={`btn px-0 ${age === a ? "btn-main" : "btn-alt"}`}>
-              {a}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <div>
-        <p className="mb-2 font-semibold" id={`lugar-${poll.id}`}>Tu provincia</p>
-        {showSelect ? (
-          <select
-            className="field"
-            aria-labelledby={`lugar-${poll.id}`}
-            value={district}
-            onChange={(e) => {
-              setPicked(e.target.value);
-              setEditing(false);
-            }}
-          >
-            <option value="" disabled>Elegí dónde votás</option>
-            {VOTE_DISTRICTS.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
-        ) : (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-raised py-1 pl-3 pr-1">
-            <span className="flex min-w-0 items-center gap-2">
-              <MapPin size={18} className="shrink-0 text-link" aria-hidden />
-              <span className="font-medium">{districtName(district)}</span>
-            </span>
-            <button type="button" className="btn text-link" onClick={() => setEditing(true)}>Cambiar</button>
-          </div>
-        )}
-        {!picked && district && <p className="mt-1.5 text-sm text-mute">Detectada por tu conexión. Si usás datos móviles o VPN, revisala.</p>}
+      {/* Trampa para bots: fuera de pantalla, sin foco y oculta para lectores de pantalla. */}
+      <div aria-hidden="true" className="absolute -left-[9999px] top-0 size-px overflow-hidden">
+        <label>
+          No completes este campo
+          <input type="text" name="website_url" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+        </label>
       </div>
 
+      {TURNSTILE_SITE_KEY && option && (
+        <Turnstile key={attempt} onToken={(t) => { setToken(t); setBlocked(false); }} onError={() => { setToken(""); setBlocked(true); }} />
+      )}
+      {blocked && (
+        <div role="alert" className="grid gap-2 rounded-xl bg-raised p-3 text-sm">
+          <p>No pudimos verificar tu navegador. Si usás un bloqueador de anuncios, desactivalo para este sitio.</p>
+          <button type="button" className="btn btn-alt justify-self-start" onClick={verifyAgain}>Reintentar</button>
+        </div>
+      )}
       {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
 
       <div className="grid gap-2">
-        <button type="submit" disabled={busy || !!missing} className="btn btn-main min-h-13 text-base">
-          {busy ? "Enviando…" : missing || "Votar"}
+        <button type="submit" disabled={busy || !ready} className="btn btn-main min-h-13 text-base">
+          {busy ? "Enviando…" : verifying ? "Verificando…" : "Votar"}
         </button>
         <button type="button" className="btn text-mute hover:text-ink" onClick={onPeek}>Ver resultados</button>
+        <p className="flex items-start justify-center gap-1.5 text-center text-sm text-mute">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden /> 1 voto verificado por dispositivo · Ubicación detectada automáticamente
+        </p>
       </div>
     </form>
   );

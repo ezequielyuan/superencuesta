@@ -5,7 +5,7 @@ import type { VoteStat } from "@/lib/types";
 const UUID = /^[0-9a-f-]{36}$/i;
 const PAGE = 1000; // tope de filas por consulta de la API de Supabase
 
-/** Conteos agregados por opción, provincia y edad. Nunca expone votos individuales. */
+/** Conteos agregados por opción, provincia y edad (nulas si no se conocen). Nunca expone votos individuales. */
 export async function GET(request: NextRequest) {
   const poll = request.nextUrl.searchParams.get("poll") ?? "";
   if (!UUID.test(poll)) return Response.json({ error: "Encuesta inválida." }, { status: 400 });

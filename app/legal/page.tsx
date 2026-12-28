@@ -37,16 +37,22 @@ export default async function LegalPage() {
         </p>
         <h3>Un voto por dispositivo</h3>
         <p>
-          Aceptamos un voto por dispositivo en cada encuesta. El control reduce los votos repetidos, pero ningún sistema sin registro
-          es infalible: dos equipos idénticos en la misma red pueden confundirse, y cambiar de navegador o de red puede eludirlo.
+          Aceptamos un voto por dispositivo y hasta diez por conexión a internet en cada encuesta, y filtramos los envíos automatizados.
+          Estos controles reducen los votos repetidos, pero ningún sistema sin registro es infalible. También pueden frenar a personas
+          distintas que comparten la misma conexión.
+        </p>
+        <h3>Ubicación</h3>
+        <p>
+          La provincia se estima a partir de la conexión y no se puede elegir. Con datos móviles o VPN puede no coincidir con el lugar
+          real. Los votos sin provincia detectada cuentan solo en el total general.
         </p>
       </Section>
 
       <Section id="privacidad" title="Privacidad">
         <p>No pedimos nombre, documento, correo ni teléfono para votar. Al votar guardamos:</p>
         <ul>
-          <li>La opción elegida, el rango de edad y la provincia que confirmaste.</li>
-          <li>La ciudad y el país aproximados que nuestro proveedor de alojamiento estima a partir de tu conexión. No usamos GPS.</li>
+          <li>La opción elegida.</li>
+          <li>La provincia, la ciudad y el país aproximados que nuestro proveedor de alojamiento estima a partir de tu conexión. No usamos GPS.</li>
           <li>
             Dos códigos irreversibles: uno del dispositivo (características del navegador, dirección IP y tipo de navegador) y otro de
             la dirección IP. Sirven para impedir votos repetidos y automatizados. No guardamos tu IP en texto legible.
@@ -54,8 +60,14 @@ export default async function LegalPage() {
           <li>La fecha y hora del voto.</li>
         </ul>
         <p>
-          Usamos la ubicación y la edad solo para estadísticas. Publicamos únicamente totales por provincia y rango de edad, nunca votos
-          individuales, y no vendemos estos datos. Como no guardamos tu identidad, no podemos vincular un voto con una persona.
+          Usamos la ubicación para estadísticas y para detectar votos irregulares. Publicamos únicamente totales por provincia, nunca
+          votos individuales, y no vendemos estos datos. Como no guardamos tu identidad, no podemos vincular un voto con una persona.
+        </p>
+        <h3>Verificación contra bots</h3>
+        <p>
+          Al votar podemos usar Cloudflare Turnstile para comprobar que no seas un programa automático. Cloudflare recibe tu dirección IP
+          y datos técnicos del navegador. Podés leer su{" "}
+          <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer" target="_blank">política de privacidad</a>.
         </p>
         <h3>Cookies y almacenamiento local</h3>
         <ul>
@@ -68,7 +80,7 @@ export default async function LegalPage() {
           mostrar anuncios según tus visitas a este y otros sitios. Podés desactivar la publicidad personalizada en la{" "}
           <a href="https://adssettings.google.com" rel="noopener noreferrer" target="_blank">configuración de anuncios de Google</a> y
           leer <a href="https://policies.google.com/technologies/partner-sites" rel="noopener noreferrer" target="_blank">cómo usa Google los datos</a>.
-          No compartimos con anunciantes tu voto, tu edad ni tu provincia.
+          No compartimos con anunciantes tu voto ni tu provincia.
         </p>
         <h3>Tus derechos</h3>
         <p>

@@ -1,39 +1,36 @@
 import { createHmac } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { readGeo } from "@/lib/geo";
-import { VOTE_DISTRICTS } from "@/lib/districts";
 import { serviceClient } from "@/lib/supabase/service";
-import { AGE_RANGES } from "@/lib/types";
+import { turnstileStatus, verifyTurnstile } from "@/lib/turnstile";
+import { clientIp, isBotUserAgent, isOwnOrigin, networkOf } from "@/lib/vote-guard";
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const MAX_PER_IP = 30; // por encuesta, cada 10 minutos (las redes móviles comparten IP)
-const WINDOW_MS = 10 * 60 * 1000;
 
 const fail = (error: string, status: number, code?: string) => NextResponse.json({ error, code }, { status });
 
 export async function POST(request: NextRequest) {
   const secret = process.env.VOTE_HASH_SECRET;
   const db = serviceClient();
-  if (!secret || !db) {
-    console.error("Falta SUPABASE_SERVICE_ROLE_KEY o VOTE_HASH_SECRET");
+  const turnstile = turnstileStatus();
+  if (!secret || !db || turnstile === "incomplete") {
+    console.error("Votación deshabilitada. Revisá SUPABASE_SERVICE_ROLE_KEY, VOTE_HASH_SECRET y que estén las dos claves de Turnstile (o ninguna).");
     return fail("La votación todavía no está habilitada.", 503, "not_configured");
   }
 
-  // Solo aceptamos votos emitidos desde nuestra propia página.
-  const origin = request.headers.get("origin");
-  if (origin && URL.parse(origin)?.host !== request.headers.get("host")) return fail("Origen no permitido.", 403);
+  if (!isOwnOrigin(request.headers)) return fail("Origen no permitido.", 403, "origin");
+  const ua = request.headers.get("user-agent") ?? "";
+  if (isBotUserAgent(ua)) return fail("No aceptamos votos automatizados.", 403, "bot");
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  // Trampa: el campo es invisible para las personas, solo lo completa un bot.
+  if (body?.website_url) return fail("No pudimos registrar tu voto.", 400, "invalid");
+
   const str = (k: string) => (typeof body?.[k] === "string" ? (body[k] as string) : "");
   const pollId = str("poll_id");
   const optionId = str("option_id");
-  const districtId = str("district_id");
-  const ageRange = str("age_range");
   const fingerprint = str("fingerprint");
-
   if (!UUID.test(pollId) || !UUID.test(optionId)) return fail("Elegí una opción.", 400);
-  if (!VOTE_DISTRICTS.some((d) => d.id === districtId)) return fail("Elegí tu provincia.", 400);
-  if (!(AGE_RANGES as readonly string[]).includes(ageRange)) return fail("Elegí tu rango de edad.", 400);
   if (!/^[0-9a-f]{6,64}$/i.test(fingerprint)) return fail("No pudimos validar tu dispositivo.", 400);
 
   const cookieName = `se_voto_${pollId}`;
@@ -44,40 +41,40 @@ export async function POST(request: NextRequest) {
   };
   if (request.cookies.has(cookieName)) return duplicate();
 
-  const { data: poll } = await db.from("community_polls").select("is_active").eq("id", pollId).maybeSingle();
-  if (!poll?.is_active) return fail("Esta encuesta está cerrada.", 410, "closed");
+  const ip = clientIp(request.headers);
+  if (turnstile === "on") {
+    const check = await verifyTurnstile(str("turnstile_token"), ip);
+    if (check === "rejected") return fail("No pudimos verificar que seas una persona. Probá de nuevo.", 403, "turnstile");
+    if (check === "unavailable") return fail("La verificación no está disponible en este momento. Probá en unos minutos.", 503, "turnstile");
+  }
 
-  // La IP nunca se guarda en claro: solo HMAC irreversibles, distintos para cada encuesta.
-  const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
-  const ua = request.headers.get("user-agent") ?? "";
-  const hmac = (value: string) => createHmac("sha256", secret).update(`${pollId}|${value}`).digest("hex");
-  const ipHash = hmac(`ip|${ip}`);
-
-  const { count, error: countError } = await db
-    .from("community_votes")
-    .select("id", { count: "exact", head: true })
-    .eq("community_poll_id", pollId)
-    .eq("ip_hash", ipHash)
-    .gte("created_at", new Date(Date.now() - WINDOW_MS).toISOString());
-  if (countError) {
-    console.error("vote rate check", countError);
+  const { data: poll, error: pollError } = await db.from("community_polls").select("is_active").eq("id", pollId).maybeSingle();
+  if (pollError) {
+    console.error("vote poll", pollError);
     return fail("No pudimos registrar tu voto. Probá de nuevo.", 502);
   }
-  if ((count ?? 0) >= MAX_PER_IP) return fail("Hay muchos votos desde tu red. Probá en unos minutos.", 429);
+  if (!poll?.is_active) return fail("Esta encuesta está cerrada.", 410, "closed");
 
+  // La IP nunca se guarda en claro: solo HMAC-SHA256 irreversibles, distintos para cada encuesta.
+  const hmac = (value: string) => createHmac("sha256", secret).update(`${pollId}|${value}`).digest("hex");
+  const network = networkOf(ip);
+  // La ubicación sale solo de los headers de Vercel. Nada de lo que mande el navegador la modifica.
   const geo = readGeo(request.headers);
-  // El trigger community_votes_sync incrementa votes_count y los agregados en la misma transacción.
+
+  // En la misma transacción, la base aplica el límite de votos por red y actualiza los conteos.
   const { error } = await db.from("community_votes").insert({
     community_poll_id: pollId,
     option_id: optionId,
-    district_id: districtId,
-    age_range: ageRange,
+    district_id: geo.district_id,
     detected_city: geo.city,
     detected_country: geo.country,
-    device_hash: hmac(`device|${fingerprint}|${ip}|${ua}`),
-    ip_hash: ipHash,
+    device_hash: hmac(`device|${fingerprint}|${network}|${ua}`),
+    ip_hash: hmac(`ip|${network}`),
   });
   if (error?.code === "23505") return duplicate();
+  if (error?.code === "SE001") {
+    return fail("Ya se registró el máximo de votos permitido desde esta conexión a internet.", 429, "ip_limit");
+  }
   if (error?.code === "23503") return fail("Esa opción no pertenece a la encuesta.", 400);
   if (error) {
     console.error("vote insert", error);

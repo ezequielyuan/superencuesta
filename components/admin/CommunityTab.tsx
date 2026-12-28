@@ -10,6 +10,7 @@ import { communityBars, leaderOf } from "@/lib/results";
 import { AGE_RANGES, type CommunityPoll } from "@/lib/types";
 import { ColorInput, Field, Message } from "./ui";
 import { useAction } from "./useAction";
+import { VoteAudit } from "./VoteAudit";
 
 const PALETTE = ["#0284C7", "#DC2626", "#D97706", "#16A34A", "#7C3AED", "#DB2777", "#0D9488", "#64748B"];
 
@@ -37,6 +38,7 @@ export function CommunityTab({ polls }: { polls: CommunityPoll[] }) {
               <button type="button" className="btn text-danger" disabled={pending} onClick={() => confirm(`¿Eliminar "${p.question}" y todos sus votos? No se puede deshacer.`) && run(() => deleteCommunityPoll(p.id), "Encuesta eliminada.")}>Eliminar</button>
             </div>
             {p.is_active ? <Breakdown poll={p} /> : <p className="mt-3 text-sm text-mute">Activala para ver el desglose de votos.</p>}
+            <VoteAudit pollId={p.id} />
           </li>
         ))}
       </ul>
@@ -52,15 +54,19 @@ function Breakdown({ poll }: { poll: CommunityPoll }) {
     const { bars, total } = communityBars(poll, stats, filter);
     return { label, total, leader: leaderOf(bars) };
   };
-  const byAge = AGE_RANGES.map((a) => row(a, { age: a }));
+  const byAge = AGE_RANGES.map((a) => row(a, { age: a })).filter((r) => r.total);
   const byPlace = VOTE_DISTRICTS.map((d) => row(d.name, { district: d.id })).filter((r) => r.total).sort((a, b) => b.total - a.total);
+  const unplaced = all.total - byPlace.reduce((n, r) => n + r.total, 0);
   return (
     <details className="mt-3 border-t border-line pt-3">
       <summary className="min-h-8 text-sm font-semibold">{fmtVotes(all.total)}{all.total > 0 && ", ver desglose"}</summary>
       {all.total > 0 && (
         <div className="mt-2 grid gap-5 md:grid-cols-2">
-          <StatTable title="Por edad" rows={byAge} />
-          <StatTable title="Por provincia" rows={byPlace} />
+          <div className="self-start">
+            <StatTable title="Por provincia" rows={byPlace} />
+            {unplaced > 0 && <p className="mt-2 text-sm text-mute">{fmtVotes(unplaced)} sin provincia detectada.</p>}
+          </div>
+          {byAge.length > 0 && <StatTable title="Por edad" rows={byAge} />}
         </div>
       )}
     </details>

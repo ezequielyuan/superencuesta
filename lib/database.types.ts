@@ -111,24 +111,24 @@ export type Database = {
       }
       community_vote_stats: {
         Row: {
-          age_range: string
+          age_range: string | null
           community_poll_id: string
-          district_id: string
+          district_id: string | null
           option_id: string
           votes: number
         }
         ComputedFields: never
         Insert: {
-          age_range: string
+          age_range?: string | null
           community_poll_id: string
-          district_id: string
+          district_id?: string | null
           option_id: string
           votes?: number
         }
         Update: {
-          age_range?: string
+          age_range?: string | null
           community_poll_id?: string
-          district_id?: string
+          district_id?: string | null
           option_id?: string
           votes?: number
         }
@@ -158,38 +158,38 @@ export type Database = {
       }
       community_votes: {
         Row: {
-          age_range: string
+          age_range: string | null
           community_poll_id: string
           created_at: string
           detected_city: string | null
           detected_country: string | null
           device_hash: string
-          district_id: string
+          district_id: string | null
           id: string
           ip_hash: string | null
           option_id: string
         }
         ComputedFields: never
         Insert: {
-          age_range: string
+          age_range?: string | null
           community_poll_id: string
           created_at?: string
           detected_city?: string | null
           detected_country?: string | null
           device_hash: string
-          district_id: string
+          district_id?: string | null
           id?: string
           ip_hash?: string | null
           option_id: string
         }
         Update: {
-          age_range?: string
+          age_range?: string | null
           community_poll_id?: string
           created_at?: string
           detected_city?: string | null
           detected_country?: string | null
           device_hash?: string
-          district_id?: string
+          district_id?: string | null
           id?: string
           ip_hash?: string | null
           option_id?: string
@@ -374,6 +374,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      vote_audit: { Args: { p_poll: string }; Returns: Json }
       create_community_poll: {
         Args: {
           p_description: string

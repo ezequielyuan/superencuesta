@@ -17,11 +17,12 @@ type Props = {
   onDistrictChange: (id: string) => void;
 };
 
-/** Barras en vivo de la comunidad con filtros por provincia y rango de edad. */
+/** Barras en vivo de la comunidad con filtro por provincia, y por edad si hay votos que la tengan. */
 export function CommunityResults({ poll, live, district, onDistrictChange }: Props) {
   const [age, setAge] = useState("");
   const { stats, failed, refresh } = live;
 
+  const hasAges = !!stats?.some((s) => s.age_range);
   const { bars, total } = communityBars(poll, stats ?? [], { district, age });
   const place = district === "NAC" ? null : districtName(district);
   const segment = [place, age && `${age} años`].filter(Boolean).join(", ") || "Total general";
@@ -46,7 +47,7 @@ export function CommunityResults({ poll, live, district, onDistrictChange }: Pro
             ))}
           </select>
         </label>
-        <fieldset>
+        {hasAges && <fieldset>
           <legend className="mb-1 text-sm text-mute">Edad</legend>
           <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
             {["", ...AGE_RANGES].map((a) => (
@@ -55,7 +56,7 @@ export function CommunityResults({ poll, live, district, onDistrictChange }: Pro
               </button>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
       </div>
 
       {stats === null ? (

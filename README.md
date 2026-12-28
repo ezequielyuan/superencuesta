@@ -35,13 +35,20 @@ Nada se publica solo: se revisan y aprueban en `/admin`, en el filtro "Borradore
 - Necesita `ANTHROPIC_API_KEY`, `CRON_SECRET` y `SUPABASE_SERVICE_ROLE_KEY`. `ANTHROPIC_MODEL` es opcional (por defecto, `claude-haiku-5-5`).
 - La tabla `tracked_articles` recuerda las notas ya analizadas, así no se pagan dos veces ni vuelve un borrador eliminado.
 
+## Protección de la votación
+
+- Ubicación: sale solo de los headers de Vercel (`x-vercel-ip-*`). En local no existen y el voto queda sin provincia.
+- Origen propio obligatorio, filtro de User-Agent y campo trampa (`website_url`).
+- Cloudflare Turnstile: creá un widget en dash.cloudflare.com > Turnstile con tu dominio y cargá `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y
+  `TURNSTILE_SECRET_KEY`. Después hay que volver a desplegar. Sin claves se vota sin este control; con una sola, no se puede votar.
+- Un voto por dispositivo y hasta 10 por red en cada encuesta. El límite por red está en la base, en `private.limit_votes_per_ip`.
+- Auditoría en `/admin`, pestaña Comunidad: votos por provincia, ciudad y horario.
+
 ## Estructura
 
 - `lib/poll-tracker`: lectura de noticias, extracción con IA, validación y guardado.
-
-- `app/api/vote`: único punto que escribe votos (service role). Valida, limita ráfagas y bloquea duplicados.
-- `app/api/results`: conteos agregados por provincia y edad, cacheados 5 segundos en el CDN.
-- `app/api/geo`: provincia aproximada según los headers de Vercel.
+- `app/api/vote`: único punto que escribe votos (service role). Aplica todos los controles de la sección anterior.
+- `app/api/results`: conteos agregados por provincia, cacheados 5 segundos en el CDN.
 - `components/`: mapa, panel de consultoras, votación, placas y panel admin (`components/admin`).
 - `proxy.ts`: protege `/admin` (es el nuevo nombre de `middleware.ts` en Next.js 16).
 - `supabase/migrations`: esquema, RLS y datos iniciales.
