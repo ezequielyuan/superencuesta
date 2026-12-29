@@ -67,6 +67,13 @@ export default async function LegalPage() {
           <li>Una cookie técnica por encuesta, que recuerda durante un año que ese dispositivo ya votó.</li>
           <li>Almacenamiento local para recordar el tema claro u oscuro y las encuestas que ya votaste.</li>
         </ul>
+        <h3>Estadísticas de visitas y velocidad</h3>
+        <p>
+          Usamos Vercel Web Analytics y Vercel Speed Insights para saber cuántas visitas recibe el sitio y qué tan rápido carga. Vercel
+          recibe la página visitada, el sitio de origen, la ubicación aproximada, el tipo de dispositivo, el sistema operativo, el navegador
+          y los tiempos de carga. No usa cookies de terceros: distingue las visitas con un código que se renueva cada 24 horas. Podés leer{" "}
+          <a href="https://vercel.com/docs/analytics/privacy-policy" rel="noopener noreferrer" target="_blank">cómo trata Vercel estos datos</a>.
+        </p>
         <h3>Cookies de terceros y publicidad de Google AdSense</h3>
         <p>
           El sitio puede mostrar anuncios de Google AdSense. Cuando lo hace, proveedores externos, incluido Google, usan cookies,
