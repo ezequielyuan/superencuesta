@@ -4,9 +4,10 @@ import { readGeo } from "@/lib/geo";
 import { pollPhase } from "@/lib/poll-schedule";
 import { serviceClient } from "@/lib/supabase/service";
 import { turnstileStatus, verifyTurnstile } from "@/lib/turnstile";
+import { isUuid } from "@/lib/validate";
 import { clientIp, isBotUserAgent, isOwnOrigin, networkOf } from "@/lib/vote-guard";
 
-const UUID = /^[0-9a-f-]{36}$/i;
+const MAX_BODY = 8_000; // un voto real pesa menos de 3 KB, con el token de Turnstile incluido
 
 const CLOSED = {
   inactive: "Esta encuesta no está activa.",
@@ -31,7 +32,11 @@ export async function POST(request: NextRequest) {
   const ua = request.headers.get("user-agent") ?? "";
   if (isBotUserAgent(ua)) return fail("No aceptamos votos automatizados.", 403, "bot");
 
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (Number(request.headers.get("content-length")) > MAX_BODY) return fail("Pedido demasiado grande.", 413, "invalid");
+  const raw = await request.text().catch(() => "");
+  if (raw.length > MAX_BODY) return fail("Pedido demasiado grande.", 413, "invalid");
+  // Solo se leen los campos esperados, y solo si son texto. Cualquier otro se ignora.
+  const body = parseObject(raw);
   // Trampa: el campo es invisible para las personas, solo lo completa un bot.
   if (body?.website_url) return fail("No pudimos registrar tu voto.", 400, "invalid");
 
@@ -39,7 +44,7 @@ export async function POST(request: NextRequest) {
   const pollId = str("poll_id");
   const optionId = str("option_id");
   const fingerprint = str("fingerprint");
-  if (!UUID.test(pollId) || !UUID.test(optionId)) return fail("Elegí una opción.", 400);
+  if (!isUuid(pollId) || !isUuid(optionId)) return fail("Elegí una opción.", 400);
   if (!/^[0-9a-f]{6,64}$/i.test(fingerprint)) return fail("No pudimos validar tu dispositivo.", 400);
 
   const { data: poll, error: pollError } = await db.from("community_polls").select("is_active,starts_at,ends_at").eq("id", pollId).maybeSingle();
@@ -97,6 +102,15 @@ export async function POST(request: NextRequest) {
   const res = NextResponse.json({ ok: true });
   markVoted(res, cookieName);
   return res;
+}
+
+function parseObject(raw: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }
 
 function markVoted(res: NextResponse, name: string) {

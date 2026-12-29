@@ -1,4 +1,5 @@
 import "server-only";
+import { isIP } from "node:net";
 
 const FEED_QUERIES = [
   "encuesta presidencial 2027 argentina",
@@ -19,6 +20,14 @@ export type NewsItem = { id: string; title: string; outlet: string; description:
 
 const get = (url: string, init?: RequestInit) =>
   fetch(url, { ...init, headers: { ...HEADERS, ...init?.headers }, signal: AbortSignal.timeout(12_000), cache: "no-store" });
+
+/** Solo sitios públicos: un enlace o una redirección no puede apuntar a una IP ni a un servicio interno. */
+function assertPublicUrl(raw: string) {
+  const url = new URL(raw);
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!/^https?:$/.test(url.protocol) || isIP(host) || !host.includes(".") || /\.(local|localhost|internal|lan)$/i.test(host)) throw new Error("Enlace inválido");
+  return url;
+}
 
 const ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú",
@@ -88,8 +97,7 @@ export async function resolveUrl(id: string): Promise<string> {
     body: `f.req=${encodeURIComponent(JSON.stringify([[["Fbv4je", inner]]]))}`,
   });
   const rows = JSON.parse((await res.text()).split("\n\n")[1]) as [string, string, string][];
-  const url = new URL((JSON.parse(rows[0][2]) as string[])[1]);
-  if (!/^https?:$/.test(url.protocol)) throw new Error("Enlace inválido");
+  const url = assertPublicUrl((JSON.parse(rows[0][2]) as string[])[1]);
   url.hash = "";
   for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid|gclid|outputType)/i.test(key)) url.searchParams.delete(key);
   return url.toString();
@@ -98,6 +106,7 @@ export async function resolveUrl(id: string): Promise<string> {
 /** Texto principal de la nota. */
 export async function readArticle(url: string): Promise<string> {
   const res = await get(url);
+  assertPublicUrl(res.url);
   if (!res.ok) throw new Error(`El medio respondió ${res.status}`);
   if (!res.headers.get("content-type")?.includes("html")) throw new Error("El enlace no es una página");
   const buffer = await res.arrayBuffer();

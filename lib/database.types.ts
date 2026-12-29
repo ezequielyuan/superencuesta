@@ -356,6 +356,28 @@ export type Database = {
         }
         Relationships: []
       }
+      login_attempts: {
+        Row: {
+          attempts: number
+          ip_hash: string
+          locked_until: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          ip_hash: string
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          ip_hash?: string
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       tracked_articles: {
         Row: {
           created_at: string
@@ -383,6 +405,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      register_login_attempt: { Args: { p_ip_hash: string }; Returns: number }
       vote_audit: { Args: { p_poll: string }; Returns: Json }
       create_community_poll: {
         Args: {

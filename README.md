@@ -62,6 +62,16 @@ para publicar desde la web: el botón copia el link y abre la placa vertical par
 - Un voto por dispositivo y hasta 10 por red en cada encuesta. El límite por red está en la base, en `private.limit_votes_per_ip`.
 - Auditoría en `/admin`, pestaña Comunidad: votos por provincia, ciudad y horario.
 
+## Seguridad
+
+- `/api/admin/*` responde 401 sin sesión y 403 sin rol admin (`denyNonAdmin`). Las server actions del panel verifican la sesión y validan con Zod.
+- Ingreso: 5 intentos fallidos seguidos desde una red bloquean 15 minutos (`lib/login-guard.ts` y la tabla `login_attempts`).
+  Para desbloquear a mano: `delete from public.login_attempts;` en el SQL Editor.
+- `site_settings`: el público lee solo las claves listadas en la política "lectura publica". Una clave nueva es privada hasta agregarla ahí.
+- Las tablas nuevas no quedan accesibles con la clave pública: hay que activar RLS y dar los permisos a mano en la migración.
+- Los headers HTTP están en `next.config.ts`. El sitio no se puede mostrar dentro de un iframe.
+- El rastreador trata cada nota como datos no confiables y valida la respuesta de la IA en `lib/poll-tracker/normalize.ts`.
+
 ## Estructura
 
 - `lib/poll-tracker`: lectura de noticias, extracción con IA, validación y guardado.

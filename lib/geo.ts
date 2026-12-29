@@ -1,5 +1,6 @@
 import "server-only";
 import { districtFromGeo } from "./districts";
+import { stripControl } from "./validate";
 
 /**
  * Ubicación aproximada según los headers que agrega Vercel, que pisa cualquier valor enviado por el cliente.
@@ -16,5 +17,6 @@ export function readGeo(h: Headers) {
       city = rawCity;
     }
   }
+  city = city ? stripControl(city).replace(/[<>]/g, "").trim().slice(0, 100) || null : null;
   return { country, city, district_id: districtFromGeo(country, h.get("x-vercel-ip-country-region")) };
 }

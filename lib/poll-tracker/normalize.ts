@@ -1,3 +1,4 @@
+import { hasMarkup } from "@/lib/validate";
 import type { Extraction } from "./extract";
 
 type CandidateRef = { id: string; name: string };
@@ -42,14 +43,19 @@ export type DraftPoll = {
   results: ResultRow[];
 };
 
+const MAX_RESULTS = 15;
+const MAX_SUM = 105; // tolera redondeos de la consultora; al editar a mano, el panel exige 101
+
 const clean = (s: string | null, max: number) => s?.replace(/\s+/g, " ").trim().slice(0, max) || null;
 
 /** Valida la extracción y la convierte a filas. Devuelve null si no es una encuesta presidencial utilizable. */
 export function toDraft(x: Extraction, candidates: CandidateRef[], source: { url: string; text: string; date: string }): DraftPoll | null {
   const pollster = clean(x.pollster, 120);
-  if (!x.is_valid_poll || x.office !== "presidente" || !pollster || x.results.length < 2) return null;
-  const valid = x.results.every((r) => r.candidate_name.trim() && r.percentage >= 0 && r.percentage <= 100 && appearsInText(r.percentage, source.text));
-  if (!valid || x.results.reduce((sum, r) => sum + r.percentage, 0) > 101) return null;
+  if (!x.is_valid_poll || x.office !== "presidente" || !pollster || x.results.length < 2 || x.results.length > MAX_RESULTS) return null;
+  const texts = [x.pollster, x.contest, x.publish_date, x.margin_of_error, x.methodology, ...x.results.map((r) => r.candidate_name)];
+  if (texts.some((t) => t && hasMarkup(t))) return null;
+  const valid = x.results.every((r) => r.candidate_name.trim() && Number.isFinite(r.percentage) && r.percentage >= 0 && r.percentage <= 100 && appearsInText(r.percentage, source.text));
+  if (!valid || x.results.reduce((sum, r) => sum + r.percentage, 0) > MAX_SUM) return null;
 
   const used = new Set<string>();
   const results = x.results.map((r): ResultRow => {
