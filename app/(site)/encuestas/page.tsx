@@ -6,6 +6,7 @@ import { CommunityPollGrid } from "@/components/CommunityPollCard";
 import { getCommunityFeed, getPolls } from "@/lib/data";
 import { DISTRICT_BY_ID, districtName } from "@/lib/districts";
 import { fmtDate, fmtInt, fmtPct } from "@/lib/format";
+import { officeName } from "@/lib/office";
 import { leaderOf, pollBars } from "@/lib/results";
 import { pageMeta } from "@/lib/seo";
 
@@ -34,14 +35,15 @@ export default async function PollsPage() {
           <ul className="divide-y divide-line border-y border-line">
             {polls.map((p) => {
               const leader = leaderOf(pollBars(p));
-              const href = p.district_id === "NAC" ? "/#mapa" : `/provincia/${DISTRICT_BY_ID[p.district_id]?.slug}`;
+              const governor = p.office_type === "gobernador";
+              const href = p.district_id === "NAC" ? "/#mapa" : `/provincia/${DISTRICT_BY_ID[p.district_id]?.slug}${governor ? "#gobernador" : ""}`;
               return (
                 <li key={p.id}>
                   <Link href={href} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3 hover:bg-surface">
                     <span>
-                      <span className="block font-semibold">{districtName(p.district_id)}, {p.pollster}</span>
+                      <span className="block font-semibold">{districtName(p.district_id)}{p.locality && ` (${p.locality})`}, {p.pollster}</span>
                       <span className="block text-sm text-mute">
-                        {[fmtDate(p.publish_date), p.sample_size && `${fmtInt(p.sample_size)} casos`, p.title].filter(Boolean).join(" · ")}
+                        {[governor && `${officeName("gobernador", p.district_id)} 2027`, fmtDate(p.publish_date), p.sample_size && `${fmtInt(p.sample_size)} casos`, p.title].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     {leader && (

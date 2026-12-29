@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { fmtDate } from "./format";
+import type { OfficeType } from "./office";
 import { SITE_URL } from "./site";
 import type { CommunityPoll, Poll } from "./types";
 
@@ -39,12 +40,12 @@ export const websiteLd = (): Node => ({
 });
 
 /** Conjunto de encuestas de consultoras. null si todavía no hay ninguna: no se describen datos que no existen. */
-export function datasetLd({ name, description, path, place, polls }: { name: string; description: string; path: string; place: string; polls: Poll[] }): Node | null {
+export function datasetLd({ name, description, path, place, polls, office = "presidente" }: { name: string; description: string; path: string; place: string; polls: Poll[]; office?: OfficeType }): Node | null {
   if (!polls.length) return null;
   const days = polls.map((p) => p.publish_date).sort();
   return {
     "@type": "Dataset",
-    "@id": `${SITE_URL}${path}#datos`,
+    "@id": `${SITE_URL}${path}#datos${office === "gobernador" ? "-gobernador" : ""}`,
     name,
     description,
     url: `${SITE_URL}${path}`,
@@ -52,11 +53,11 @@ export function datasetLd({ name, description, path, place, polls }: { name: str
     isAccessibleForFree: true,
     creator: ORGANIZATION,
     usageInfo: `${SITE_URL}/legal#terminos`,
-    keywords: ["encuestas presidenciales 2027", "elecciones Argentina 2027", "intención de voto", place],
+    keywords: [office === "gobernador" ? "encuestas a gobernador 2027" : "encuestas presidenciales 2027", "elecciones Argentina 2027", "intención de voto", place],
     temporalCoverage: `${days[0]}/${days[days.length - 1]}`,
     spatialCoverage: { "@type": "Place", name: place },
     dateModified: new Date(latest(polls.map((p) => p.created_at))!).toISOString(),
-    variableMeasured: { "@type": "PropertyValue", name: "Intención de voto a Presidente", unitText: "%" },
+    variableMeasured: { "@type": "PropertyValue", name: `Intención de voto a ${office === "gobernador" ? "Gobernador o Jefe de Gobierno" : "Presidente"}`, unitText: "%" },
     citation: [...new Set(polls.map((p) => `${p.pollster}, ${fmtDate(p.publish_date)}`))],
   };
 }

@@ -1,25 +1,26 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { useState } from "react";
 import { districtName } from "@/lib/districts";
 import { fmtDate, fmtInt } from "@/lib/format";
+import { officeName, type OfficeType } from "@/lib/office";
 import { pollBars } from "@/lib/results";
 import type { Poll, ShareData } from "@/lib/types";
 import { ResultBars } from "./ResultBars";
 import { ShareButton } from "./ShareCardModal";
 
-/** Resultados de consultoras de un distrito. `polls` llega ordenado de más nueva a más vieja. */
-export function PollDetailPanel({ district, polls }: { district: string; polls: Poll[] }) {
-  const [pollId, setPollId] = useState(polls[0]?.id);
-  const poll = polls.find((p) => p.id === pollId) ?? polls[0];
+type Props = { district: string; office: OfficeType; polls: Poll[]; poll: Poll | undefined; onPoll: (id: string) => void };
+
+/** Resultados de consultoras de un distrito para un cargo. `polls` llega ordenado de más nueva a más vieja. */
+export function PollDetailPanel({ district, office, polls, poll, onPoll }: Props) {
+  const role = officeName(office, district);
 
   if (!poll) {
     return (
       <div className="rounded-xl bg-raised p-5">
         <p className="font-semibold">Sin datos cargados</p>
         <p className="mt-1 text-sm text-mute">
-          Todavía no publicamos encuestas de consultoras para {districtName(district)}. Podés mirar el voto de la comunidad o sumar el tuyo.
+          Todavía no publicamos encuestas a {role} de consultoras para {districtName(district)}. Podés mirar el voto de la comunidad o sumar el tuyo.
         </p>
       </div>
     );
@@ -30,14 +31,16 @@ export function PollDetailPanel({ district, polls }: { district: string; polls: 
     ["Consultora", poll.pollster],
     ["Fecha", fmtDate(poll.publish_date)],
     ["Casos", poll.sample_size ? fmtInt(poll.sample_size) : null],
+    ...(poll.locality ? [["Localidad", poll.locality] as const] : []),
     ["Margen de error", poll.margin_of_error],
     ["Metodología", poll.methodology],
   ] as const;
 
   const share: ShareData = {
     kicker: `Encuesta de ${poll.pollster}`,
-    title: "Presidente 2027: a quién votarían",
+    title: `${role} 2027: a quién votarían`,
     segment: districtName(district),
+    locality: poll.locality,
     bars,
     footnote: [
       poll.title,
@@ -45,7 +48,7 @@ export function PollDetailPanel({ district, polls }: { district: string; polls: 
       poll.sample_size && `${fmtInt(poll.sample_size)} casos`,
       poll.margin_of_error && `Margen ${poll.margin_of_error}`,
     ].filter(Boolean).join(" · "),
-    fileName: `superencuesta-${district.toLowerCase()}-${poll.publish_date}`,
+    fileName: `superencuesta-${office}-${district.toLowerCase()}-${poll.publish_date}`,
   };
 
   return (
@@ -53,10 +56,10 @@ export function PollDetailPanel({ district, polls }: { district: string; polls: 
       {polls.length > 1 && (
         <label className="grid gap-1 text-sm text-mute">
           Historial de encuestas
-          <select className="field" value={poll.id} onChange={(e) => setPollId(e.target.value)}>
+          <select className="field" value={poll.id} onChange={(e) => onPoll(e.target.value)}>
             {polls.map((p) => (
               <option key={p.id} value={p.id}>
-                {fmtDate(p.publish_date)}, {p.pollster}
+                {fmtDate(p.publish_date)}, {p.pollster}{p.locality && ` (${p.locality})`}
               </option>
             ))}
           </select>

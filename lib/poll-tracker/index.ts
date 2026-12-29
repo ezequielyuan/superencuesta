@@ -7,7 +7,7 @@ import { isSamePoll, toDraft, type DraftPoll } from "./normalize";
 const TIME_BUDGET_MS = 200_000; // las rutas tienen maxDuration = 300
 const MAX_AI_CALLS = 40; // tope de gasto por corrida; el resto queda para la próxima
 const CONCURRENCY = 5;
-const RELEVANT = /encuest|sondeo|intenci[oó]n|vot[oa]|balot|ballot|medici[oó]n|consultor|elecci|2027/i;
+const RELEVANT = /encuest|sondeo|intenci[oó]n|vot[oa]|gobernador|gobernaci[oó]n|jef[ea] de gobierno|balot|ballot|medici[oó]n|consultor|elecci|2027/i;
 
 export type TrackerSummary = {
   /** Notas únicas de los últimos 7 días. scanned = inserted_drafts + skipped + failed + pending */
@@ -28,7 +28,10 @@ export class TrackerError extends Error {
   }
 }
 
-const argentinaDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(d);
+export const argentinaDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(d);
+
+/** Al menos dos porcentajes escritos: con menos no hay resultados que extraer. */
+export const hasPercentages = (text: string) => (text.match(/\d\s?%|\d\s+(?:puntos|por ciento)/gi)?.length ?? 0) >= 2;
 
 export async function runPollTracker(): Promise<TrackerSummary> {
   const db = serviceClient();
@@ -63,7 +66,7 @@ export async function runPollTracker(): Promise<TrackerSummary> {
     const url = draft.poll.source_url;
     const known = await db
       .from("polls")
-      .select("district_id,pollster,publish_date,source_url,poll_results(candidate_id,custom_label,percentage)")
+      .select("district_id,office_type,pollster,publish_date,source_url,poll_results(candidate_id,custom_label,percentage)")
       .eq("district_id", draft.poll.district_id);
     if (known.error) throw new Error(`polls: ${known.error.message}`);
     if (known.data.some((k) => k.source_url === url || isSamePoll(draft, k))) {
@@ -96,9 +99,9 @@ export async function runPollTracker(): Promise<TrackerSummary> {
       return false;
     }
 
-    const text = await readArticle(url);
-    // Sin al menos dos porcentajes no hay resultados que extraer: se descarta sin gastar en IA.
-    if ((text.match(/\d\s?%|\d\s+(?:puntos|por ciento)/gi)?.length ?? 0) < 2) {
+    const { text } = await readArticle(url);
+    // Sin porcentajes se descarta sin gastar en IA.
+    if (!hasPercentages(text)) {
       await remember(n, url, "not_poll");
       return false;
     }

@@ -188,7 +188,7 @@ function PollScene({ polls, poll, district, onDistrict }: { polls: Poll[]; poll:
 
   const tech = poll && [poll.pollster, fmtDate(poll.publish_date), poll.sample_size && `${fmtInt(poll.sample_size)} casos`, poll.margin_of_error && `Margen de error ${poll.margin_of_error}`];
   return (
-    <Frame title={districtName(district)} status="Consultoras 2027" footer={<>{poll ? <>Fuente: {tech!.filter(Boolean).join(" · ")}. </> : null}{HOST}</>}>
+    <Frame title={[districtName(district), poll?.locality].filter(Boolean).join(" · ")} status="Consultoras 2027" footer={<>{poll ? <>Fuente: {tech!.filter(Boolean).join(" · ")}. </> : null}{HOST}</>}>
       <div className="flex min-h-0 flex-1 gap-[4vmin] portrait:flex-col">
         <div className="min-h-0 shrink-0 landscape:w-[30%] portrait:h-[36%]">
           <ArgentinaMap leaders={leaders} selected={district} onSelect={onDistrict} className="size-full" />

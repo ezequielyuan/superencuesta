@@ -6,6 +6,7 @@ import { PUBLIC_TAG } from "@/lib/data";
 import { invalidAdsTxtLine, parseAdClient, parseAdSlot } from "@/lib/adsense";
 import { DISTRICT_BY_ID } from "@/lib/districts";
 import { isHttpUrl, slugify } from "@/lib/format";
+import { OFFICE_TYPES, type OfficeType } from "@/lib/office";
 import { fromArgentinaInput } from "@/lib/poll-schedule";
 import { adminClient } from "@/lib/supabase/server";
 import type { SiteSettings } from "@/lib/types";
@@ -39,6 +40,8 @@ const schedule = {
 const PollSchema = z.object({
   id: id.nullable(),
   district_id: z.string("Elegí un distrito.").refine((d) => Object.hasOwn(DISTRICT_BY_ID, d) && d !== "EXT", "Elegí un distrito."),
+  office_type: z.enum(OFFICE_TYPES, "Elegí el cargo."),
+  locality: text("Localidad", 80),
   title: text("Título", 200),
   pollster: required("Consultora", 120, "Falta la consultora."),
   publish_date: z.iso.date("Falta la fecha o no es válida."),
@@ -128,6 +131,8 @@ async function mutate<S extends z.ZodType>(schema: S, input: unknown, run: (db: 
 export type PollInput = {
   id: string | null;
   district_id: string;
+  office_type: OfficeType;
+  locality: string;
   title: string;
   pollster: string;
   publish_date: string;
@@ -143,6 +148,7 @@ export async function savePoll(input: PollInput): Promise<Result> {
   return mutate(PollSchema, input, (db, poll) => {
     const sample = poll.sample_size ? Number(poll.sample_size) : null;
     if (sample === 0) return "La cantidad de casos tiene que ser mayor que cero.";
+    if (poll.office_type === "gobernador" && poll.district_id === "NAC") return "Una encuesta a gobernador necesita una provincia.";
     const results = poll.results.map((r) => ({
       candidate_id: r.candidate_id || null,
       custom_label: r.candidate_id ? null : r.custom_label || null,
@@ -155,6 +161,8 @@ export async function savePoll(input: PollInput): Promise<Result> {
       p_id: poll.id as string, // null crea una encuesta nueva
       p_poll: {
         district_id: poll.district_id,
+        office_type: poll.office_type,
+        locality: poll.locality || null,
         title: poll.title || null,
         pollster: poll.pollster,
         publish_date: poll.publish_date,

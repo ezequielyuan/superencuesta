@@ -165,6 +165,11 @@ function CardArt({ data, tall, maxBars }: { data: ShareData; tall: boolean; maxB
         <div style={{ display: "inline-block", marginTop: tall ? 24 : 18, padding: tall ? "8px 20px" : "5px 16px", borderRadius: 12, background: "#ffc52e", color: "#1b1400", fontSize: tall ? 40 : 28, fontWeight: 700 }}>
           {data.segment}
         </div>
+        {data.locality && (
+          <div style={{ display: "inline-block", marginTop: tall ? 24 : 18, marginLeft: 14, padding: tall ? "5px 18px" : "2px 14px", borderRadius: 12, border: "3px solid #2a3857", color: "#eef2fa", fontSize: tall ? 40 : 28, fontWeight: 600 }}>
+            {data.locality}
+          </div>
+        )}
       </div>
 
       <div style={{ display: "grid", gap: data.optionsOnly && tall ? 24 : tall ? 44 : 14 }}>

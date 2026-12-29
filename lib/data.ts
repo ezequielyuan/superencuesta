@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { NO_ADSENSE } from "./adsense";
+import { asOffice, labelColor, leaderColors } from "./office";
 import { publicClient } from "./supabase/public";
 import type { Database } from "./database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,22 +16,39 @@ export async function fetchPolls(db: Client): Promise<Poll[]> {
   const { data, error } = await db
     .from("polls")
     .select(
-      "id,district_id,title,pollster,publish_date,sample_size,margin_of_error,methodology,source_url,status,created_at,poll_results(candidate_id,custom_label,percentage,candidates(name,party_coalition,color_hex))",
+      "id,district_id,office_type,locality,title,pollster,publish_date,sample_size,margin_of_error,methodology,source_url,status,created_at,poll_results(candidate_id,custom_label,percentage,candidates(name,party_coalition,color_hex))",
     )
     .order("publish_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw new Error(`polls: ${error.message}`);
-  return data.map(({ poll_results, ...p }) => ({
-    ...p,
-    results: poll_results.map((r) => ({
-      candidate_id: r.candidate_id,
-      custom_label: r.custom_label,
-      label: r.custom_label ?? r.candidates?.name ?? "Sin nombre",
-      party: r.candidates?.party_coalition ?? null,
-      color: r.candidates?.color_hex ?? "#94A3B8",
-      percentage: Number(r.percentage),
-    })),
-  }));
+  const sorted = data.map((p) => ({ ...p, poll_results: [...p.poll_results].sort((a, b) => Number(b.percentage) - Number(a.percentage)) }));
+  const leaders = leaderColors(sorted.flatMap(({ office_type, poll_results: [top] }) => (office_type === "gobernador" && top?.custom_label ? [top.custom_label] : [])));
+  return sorted.map(({ poll_results, ...p }) => {
+    const office_type = asOffice(p.office_type);
+    const used = new Set<string>();
+    const freeColor = (label: string) => {
+      const own = leaders.get(label);
+      if (!own || used.has(own)) return labelColor(label, used);
+      used.add(own);
+      return own;
+    };
+    return {
+      ...p,
+      office_type,
+      // De mayor a menor: el que lidera elige primero su color.
+      results: poll_results.map((r) => {
+        const label = r.custom_label ?? r.candidates?.name ?? "Sin nombre";
+        return {
+          candidate_id: r.candidate_id,
+          custom_label: r.custom_label,
+          label,
+          party: r.candidates?.party_coalition ?? null,
+          color: r.candidates?.color_hex ?? (office_type === "gobernador" ? freeColor(label) : "#94A3B8"),
+          percentage: Number(r.percentage),
+        };
+      }),
+    };
+  });
 }
 
 export async function fetchCommunityPolls(db: Client): Promise<CommunityPoll[]> {

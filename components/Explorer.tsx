@@ -2,13 +2,15 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DISTRICT_BY_ID, districtName, PROVINCES } from "@/lib/districts";
+import { officeName, type OfficeType } from "@/lib/office";
 import { communityBars, leaderOf, pollBars, type Leader } from "@/lib/results";
 import type { CommunityPoll, Poll } from "@/lib/types";
 import { ArgentinaMap } from "./ArgentinaMap";
 import { CommunityPollGrid } from "./CommunityPollCard";
 import { CommunityResults } from "./CommunityResults";
+import { GovernorSummary } from "./GovernorSummary";
 import { PollDetailPanel } from "./PollDetailPanel";
 import { useCommunityStats } from "./useCommunityStats";
 
@@ -16,17 +18,30 @@ type Mode = "consultoras" | "comunidad";
 /** `community` es la destacada, la que pinta el mapa. `cards` son las que se pueden votar abajo. */
 type Props = { polls: Poll[]; community: CommunityPoll | null; cards: CommunityPoll[]; at: number; initialDistrict?: string; aside?: ReactNode };
 
+const OFFICES = [["presidente", "Presidenciales 2027"], ["gobernador", "Gobernador 2027"]] as const;
+
+/** Un link terminado en #gobernador abre directamente esa pestaña. */
+const onHash = (notify: () => void) => {
+  window.addEventListener("hashchange", notify);
+  return () => window.removeEventListener("hashchange", notify);
+};
+const officeFromHash = (): OfficeType => (location.hash === "#gobernador" ? "gobernador" : "presidente");
+
 /** Mapa + panel + votación: todo cambia en el cliente, sin recargar la página. */
 export function Explorer({ polls, community, cards, at, initialDistrict = "NAC", aside }: Props) {
   const [mode, setMode] = useState<Mode>("consultoras");
   const [district, setDistrict] = useState(initialDistrict);
+  const linked = useSyncExternalStore<OfficeType>(onHash, officeFromHash, () => "presidente");
+  const [chosen, setOffice] = useState<OfficeType | null>(null);
+  const office = chosen ?? linked;
+  const [pollId, setPollId] = useState<string>();
   const live = useCommunityStats(community?.id);
 
   const byDistrict = useMemo(() => {
     const m: Record<string, Poll[]> = {};
-    for (const p of polls) (m[p.district_id] ??= []).push(p);
+    for (const p of polls) if (p.office_type === office) (m[p.district_id] ??= []).push(p);
     return m;
-  }, [polls]);
+  }, [polls, office]);
 
   const leaders = useMemo(() => {
     const out: Record<string, Leader | null> = {};
@@ -42,6 +57,9 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
   }, [mode, byDistrict, community, live.stats]);
 
   const legend = [...new Map(Object.values(leaders).flatMap((l) => (l ? [[l.label, l.color] as const] : [])))];
+  const governors = mode === "consultoras" && office === "gobernador";
+  const list = byDistrict[district] ?? [];
+  const poll = list.find((p) => p.id === pollId) ?? list[0];
   const slug = PROVINCES.some((p) => p.id === district) ? DISTRICT_BY_ID[district].slug : null;
 
   return (
@@ -55,6 +73,15 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
               </button>
             ))}
           </div>
+          {mode === "consultoras" && (
+            <div className="mt-3 grid grid-cols-2 border-b border-line" role="group" aria-label="Cargo">
+              {OFFICES.map(([k, text]) => (
+                <button key={k} type="button" aria-pressed={office === k} onClick={() => setOffice(k)} className={`-mb-px min-h-11 border-b-2 px-2 text-sm font-semibold transition-colors ${office === k ? "border-accent text-ink" : "border-transparent text-mute hover:text-ink"}`}>
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mt-4">
             <ArgentinaMap leaders={leaders} selected={district} onSelect={setDistrict} />
           </div>
@@ -73,15 +100,21 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
         <div className="grid content-start gap-6">
           <div className="card p-4 sm:p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 className="wide text-2xl font-extrabold" aria-live="polite">{districtName(district)}</h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-live="polite">
+                <h2 className="wide text-2xl font-extrabold">{governors && district === "NAC" ? "Provincias con medición" : districtName(district)}</h2>
+                {mode === "consultoras" && poll?.locality && <span className="tag border border-line bg-raised text-mute">{poll.locality}</span>}
+              </div>
               {district !== "NAC" && (
                 <button type="button" className="btn btn-alt" onClick={() => setDistrict("NAC")}>
-                  <ArrowLeft size={16} aria-hidden /> Vista Nacional
+                  <ArrowLeft size={16} aria-hidden /> {governors ? "Todas las provincias" : "Vista Nacional"}
                 </button>
               )}
             </div>
-            {mode === "consultoras" ? (
-              <PollDetailPanel key={district} district={district} polls={byDistrict[district] ?? []} />
+            {governors && district !== "NAC" && <p className="-mt-3 mb-5 text-sm text-mute">{officeName(office, district)} 2027</p>}
+            {governors && district === "NAC" ? (
+              <GovernorSummary byDistrict={byDistrict} onSelect={setDistrict} />
+            ) : mode === "consultoras" ? (
+              <PollDetailPanel district={district} office={office} polls={list} poll={poll} onPoll={setPollId} />
             ) : community ? (
               <CommunityResults poll={community} live={live} district={district} onDistrictChange={setDistrict} />
             ) : (

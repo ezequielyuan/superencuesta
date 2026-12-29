@@ -292,8 +292,10 @@ export type Database = {
           created_at: string
           district_id: string
           id: string
+          locality: string | null
           margin_of_error: string | null
           methodology: string | null
+          office_type: string
           pollster: string
           publish_date: string
           sample_size: number | null
@@ -307,8 +309,10 @@ export type Database = {
           created_at?: string
           district_id: string
           id?: string
+          locality?: string | null
           margin_of_error?: string | null
           methodology?: string | null
+          office_type?: string
           pollster: string
           publish_date: string
           sample_size?: number | null
@@ -321,8 +325,10 @@ export type Database = {
           created_at?: string
           district_id?: string
           id?: string
+          locality?: string | null
           margin_of_error?: string | null
           methodology?: string | null
+          office_type?: string
           pollster?: string
           publish_date?: string
           sample_size?: number | null

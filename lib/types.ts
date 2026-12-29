@@ -1,4 +1,5 @@
 import type { Tables } from "./database.types";
+import type { OfficeType } from "./office";
 
 export type Candidate = Tables<"candidates">;
 
@@ -11,7 +12,7 @@ export type PollResult = {
   percentage: number;
 };
 
-export type Poll = Omit<Tables<"polls">, "category"> & { results: PollResult[] };
+export type Poll = Omit<Tables<"polls">, "category" | "office_type"> & { office_type: OfficeType; results: PollResult[] };
 
 export type CommunityOption = { id: string; label: string; color: string };
 
@@ -46,6 +47,8 @@ export type ShareData = {
   kicker: string;
   title: string;
   segment: string;
+  /** Localidad de la muestra, si no abarca todo el distrito. */
+  locality?: string | null;
   bars: Bar[];
   footnote: string;
   /** Placa de invitación: lista las opciones sin porcentajes. */

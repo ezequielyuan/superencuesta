@@ -1,6 +1,6 @@
 # SuperEncuesta
 
-Monitor de encuestas presidenciales Argentina 2027 y votaciones abiertas de la comunidad.
+Monitor de encuestas a presidente y a gobernador Argentina 2027 y votaciones abiertas de la comunidad.
 Next.js (App Router), TypeScript, Tailwind CSS y Supabase.
 
 ## Puesta en marcha
@@ -24,8 +24,9 @@ where email = 'tu-correo';
 
 ## Rastreador de encuestas (IA)
 
-Busca notas de los últimos 7 días en Google News, extrae las encuestas presidenciales 2027 con la API de Anthropic y las guarda
-como borradores. Descarta las de gobernador, intendente y cargos legislativos.
+Busca notas de los últimos 7 días en Google News, extrae las encuestas a presidente (nacionales, de una provincia o de una ciudad) y a gobernador
+o jefe de Gobierno 2027 con la API de Anthropic y las guarda como borradores. Descarta las de intendente y cargos legislativos. Si una nota
+trae escenarios para los dos cargos, guarda solo el presidencial.
 Nada se publica solo: se revisan y aprueban en `/admin`, en el filtro "Borradores".
 
 - Automático: `.github/workflows/fetch-polls.yml`, a las 11:00 y 21:00 de Argentina. En GitHub (Settings > Secrets and
@@ -33,6 +34,7 @@ Nada se publica solo: se revisan y aprueban en `/admin`, en el filtro "Borradore
 - Manual: botón "Buscar nuevas encuestas (IA)" del panel, o
   `curl -X POST "$SITE_URL/api/cron/fetch-polls" -H "Authorization: Bearer $CRON_SECRET"`.
 - Necesita `ANTHROPIC_API_KEY`, `CRON_SECRET` y `SUPABASE_SERVICE_ROLE_KEY`. `ANTHROPIC_MODEL` es opcional (por defecto, `claude-haiku-5-5`).
+- Una nota puntual: botón "Importar con IA (URL / Texto)" del panel (`POST /api/admin/parse-poll`). Completa el formulario y no guarda nada.
 - La tabla `tracked_articles` recuerda las notas ya analizadas, así no se pagan dos veces ni vuelve un borrador eliminado.
 
 ## Horario de las encuestas de la comunidad

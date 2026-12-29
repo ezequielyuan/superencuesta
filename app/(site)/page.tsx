@@ -28,7 +28,15 @@ export default async function HomePage() {
             description: "Recopilación de encuestas de intención de voto para la elección presidencial argentina de 2027, a nivel nacional y por provincia, con la ficha técnica de cada consultora: fecha, cantidad de casos, margen de error, metodología y fuente.",
             path: "/",
             place: "Argentina",
-            polls,
+            polls: polls.filter((p) => p.office_type === "presidente"),
+          }),
+          datasetLd({
+            name: "Monitor de Encuestas a Gobernador Argentina 2027",
+            description: "Recopilación de encuestas de intención de voto a gobernador y jefe de gobierno para 2027, por provincia, con la ficha técnica de cada consultora.",
+            path: "/",
+            place: "Argentina",
+            polls: polls.filter((p) => p.office_type === "gobernador"),
+            office: "gobernador",
           }),
         )}
       />

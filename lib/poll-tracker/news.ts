@@ -6,6 +6,15 @@ const FEED_QUERIES = [
   "encuesta intencion de voto 2027 milei kicillof",
   "encuesta electoral provincia buenos aires cordoba 2027",
   "encuesta intención de voto argentina consultora",
+  // Presidenciales medidas en provincias o ciudades
+  'encuesta presidente 2027 cordoba OR "santa fe" OR mendoza OR caba OR tucuman',
+  'encuesta presidente 2027 salta OR "entre rios" OR neuquen OR chaco OR misiones',
+  "encuesta milei 2027 conurbano OR rosario OR \"ciudad de cordoba\"",
+  // Gobernador y jefe de gobierno
+  '"encuesta" gobernador 2027 argentina',
+  '"encuesta" "jefe de gobierno" 2027',
+  'encuesta gobernacion 2027 cordoba OR "santa fe" OR mendoza OR tucuman OR "buenos aires"',
+  "encuesta gobernador provincia intención de voto candidatos 2027",
 ];
 const LOCALE = "hl=es-419&gl=AR&ceid=AR:es-419";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -27,6 +36,26 @@ function assertPublicUrl(raw: string) {
   const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!/^https?:$/.test(url.protocol) || isIP(host) || !host.includes(".") || /\.(local|localhost|internal|lan)$/i.test(host)) throw new Error("Enlace inválido");
   return url;
+}
+
+/** Como `get`, pero controla cada redirección antes de seguirla: un medio no puede desviar el pedido a una dirección interna. */
+async function getPublic(raw: string): Promise<Response> {
+  let url = assertPublicUrl(raw);
+  for (let hop = 0; hop < 8; hop++) {
+    const res = await get(url.href, { redirect: "manual" });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) return res;
+    url = assertPublicUrl(new URL(next, url).href);
+  }
+  throw new Error("El enlace redirige demasiadas veces");
+}
+
+/** Saca el ancla y los parámetros de seguimiento: la misma nota queda siempre con el mismo enlace. */
+export function cleanUrl(raw: string): string {
+  const url = assertPublicUrl(raw);
+  url.hash = "";
+  for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid|gclid|outputType)/i.test(key)) url.searchParams.delete(key);
+  return url.toString();
 }
 
 const ENTITIES: Record<string, string> = {
@@ -97,16 +126,12 @@ export async function resolveUrl(id: string): Promise<string> {
     body: `f.req=${encodeURIComponent(JSON.stringify([[["Fbv4je", inner]]]))}`,
   });
   const rows = JSON.parse((await res.text()).split("\n\n")[1]) as [string, string, string][];
-  const url = assertPublicUrl((JSON.parse(rows[0][2]) as string[])[1]);
-  url.hash = "";
-  for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid|gclid|outputType)/i.test(key)) url.searchParams.delete(key);
-  return url.toString();
+  return cleanUrl((JSON.parse(rows[0][2]) as string[])[1]);
 }
 
-/** Texto principal de la nota. */
-export async function readArticle(url: string): Promise<string> {
-  const res = await get(url);
-  assertPublicUrl(res.url);
+/** Título, texto principal y fecha de publicación de la nota (null si la página no la informa). */
+export async function readArticle(url: string): Promise<{ title: string; text: string; published: Date | null }> {
+  const res = await getPublic(url);
   if (!res.ok) throw new Error(`El medio respondió ${res.status}`);
   if (!res.headers.get("content-type")?.includes("html")) throw new Error("El enlace no es una página");
   const buffer = await res.arrayBuffer();
@@ -126,6 +151,11 @@ export async function readArticle(url: string): Promise<string> {
     // JSON-LD mal formado: alcanza con el texto visible.
   }
   const description = decode(html.match(/<meta[^>]+(?:name|property)="(?:og:)?description"[^>]+content="([^"]*)"/i)?.[1] ?? "");
-  const body = (structured.match(/\d\s?%/g)?.length ?? 0) >= (visible.match(/\d\s?%/g)?.length ?? 0) && structured ? structured : visible;
-  return `${description}\n${body}`.trim().slice(0, MAX_TEXT);
+  // Algunos medios pierden la coma decimal en los datos estructurados ("29,6%" pasa a "296%"): ahí vale solo lo visible.
+  const broken = (structured.match(/\d[\d.,]*(?=\s?%)/g) ?? []).some((n) => /^\d{3,}$/.test(n) && Number(n) > 100);
+  const body = (structured.match(/\d\s?%/g)?.length ?? 0) >= (visible.match(/\d\s?%/g)?.length ?? 0) && structured && !broken ? structured : visible;
+  const title = toText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").slice(0, 300);
+  const stamp = html.match(/<meta[^>]+property="article:published_time"[^>]+content="([^"]+)"/i)?.[1] ?? html.match(/"datePublished"\s*:\s*"([^"]+)"/)?.[1];
+  const published = stamp ? new Date(stamp) : null;
+  return { title, text: `${description}\n${body}`.trim().slice(0, MAX_TEXT), published: published && !Number.isNaN(published.getTime()) ? published : null };
 }
