@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Plus, Star, Trash2 } from "lucide-react";
+import { CalendarClock, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { createCommunityPoll, deleteCommunityPoll, setCommunityActive, setFeatured, updateCommunitySchedule } from "@/app/(panel)/admin/actions";
 import { useCommunityStats } from "@/components/useCommunityStats";
@@ -10,6 +10,7 @@ import { fmtInt, fmtPct, fmtVotes } from "@/lib/format";
 import { fmtWindow } from "@/lib/poll-schedule";
 import { communityBars, leaderOf } from "@/lib/results";
 import { AGE_RANGES, type CommunityPoll } from "@/lib/types";
+import { EditPollDialog } from "./EditPollDialog";
 import { EMPTY_SCHEDULE, phaseLabel, ScheduleFields, scheduleOf } from "./ScheduleFields";
 import { ColorInput, Field, Message } from "./ui";
 import { useAction } from "./useAction";
@@ -20,6 +21,7 @@ const PALETTE = ["#0284C7", "#DC2626", "#D97706", "#16A34A", "#7C3AED", "#DB2777
 export function CommunityTab({ polls, at }: { polls: CommunityPoll[]; at: number }) {
   const now = useNow(at);
   const [editing, setEditing] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const { pending, message, run } = useAction();
   return (
@@ -41,11 +43,13 @@ export function CommunityTab({ polls, at }: { polls: CommunityPoll[]; at: number
             <p className="mt-1 text-sm text-mute">{fmtWindow(p) ?? "Sin horario: abierta hasta que la desactives."}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className="btn btn-alt" aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><CalendarClock size={16} aria-hidden /> Editar horario</button>
+              <button type="button" className="btn btn-alt" aria-haspopup="dialog" onClick={() => { setEditing(null); setEditingContent(p.id); }}><Pencil size={16} aria-hidden /> Editar</button>
               <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setCommunityActive(p.id, !p.is_active), p.is_active ? "Encuesta desactivada." : "Encuesta activada.")}>{p.is_active ? "Desactivar" : "Activar"}</button>
               {!p.is_featured && <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setFeatured(p.id), "Ahora es la encuesta destacada.")}><Star size={16} aria-hidden /> Destacar</button>}
               <button type="button" className="btn text-danger" disabled={pending} onClick={() => confirm(`¿Eliminar "${p.question}" y todos sus votos? No se puede deshacer.`) && run(() => deleteCommunityPoll(p.id), "Encuesta eliminada.")}>Eliminar</button>
             </div>
             {editing === p.id && <EditSchedule poll={p} onClose={() => setEditing(null)} />}
+            {editingContent === p.id && <EditPollDialog poll={p} onClose={() => setEditingContent(null)} />}
             {p.is_active ? <Breakdown poll={p} /> : <p className="mt-3 text-sm text-mute">Activala para ver el desglose de votos.</p>}
             <VoteAudit pollId={p.id} />
           </li>
@@ -152,7 +156,7 @@ function CreateForm({ onClose }: { onClose: () => void }) {
         <button type="button" className="btn btn-alt justify-self-start" onClick={() => setOptions([...options, { label: "", color_hex: PALETTE[options.length % PALETTE.length] }])}><Plus size={16} aria-hidden /> Agregar opción</button>
       </fieldset>
       <ScheduleFields value={schedule} onChange={setSchedule} />
-      <p className="text-sm text-mute">Las opciones no se pueden cambiar después de crearla, para no alterar votos ya emitidos.</p>
+      <p className="text-sm text-mute">Después de crearla vas a poder corregir los nombres y colores, pero no agregar ni quitar opciones.</p>
       <Message message={message} />
       <div className="flex gap-2">
         <button className="btn btn-main flex-1" disabled={pending}>{pending ? "Creando…" : "Crear encuesta"}</button>

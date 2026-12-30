@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { fmtWindow, fromArgentinaInput, pollPhase, toArgentinaInput } from "@/lib/poll-schedule";
 import type { CommunityPoll } from "@/lib/types";
 import { Field } from "./ui";
@@ -31,6 +32,18 @@ function votingDay(starts: string) {
   return { starts_at: `${day}T07:00`, ends_at: `${day}T18:00` };
 }
 
+export function BadgeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const list = useId();
+  return (
+    <>
+      <Field label="Etiqueta / Categoría (opcional)">
+        <input list={list} maxLength={40} className="field uppercase placeholder:normal-case" placeholder="Ej.: Presidenciales 2027" value={value} onChange={(e) => onChange(e.target.value)} />
+      </Field>
+      <datalist id={list}>{BADGES.map((b) => <option key={b} value={b} />)}</datalist>
+    </>
+  );
+}
+
 export function ScheduleFields({ value, onChange, existing }: { value: ScheduleInput; onChange: (v: ScheduleInput) => void; existing?: boolean }) {
   const set = (patch: Partial<ScheduleInput>) => onChange({ ...value, ...patch });
   const quick = [
@@ -43,10 +56,7 @@ export function ScheduleFields({ value, onChange, existing }: { value: ScheduleI
   return (
     <fieldset className="grid gap-3">
       <legend className="mb-2 font-semibold">Etiqueta y horario</legend>
-      <Field label="Etiqueta / Categoría (opcional)">
-        <input list="etiquetas-encuesta" maxLength={40} className="field uppercase placeholder:normal-case" placeholder="Ej.: Presidenciales 2027" value={value.badge_label} onChange={(e) => set({ badge_label: e.target.value })} />
-      </Field>
-      <datalist id="etiquetas-encuesta">{BADGES.map((b) => <option key={b} value={b} />)}</datalist>
+      <BadgeField value={value.badge_label} onChange={(badge_label) => set({ badge_label })} />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Atajos de horario">
         {quick.map((q) => <button key={q.label} type="button" className="btn btn-alt px-3" onClick={() => set(q.get())}>{q.label}</button>)}
       </div>

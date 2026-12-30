@@ -75,6 +75,11 @@ const CommunitySchema = z.object({
   options: z.array(z.object({ label: text("Opción", 80), color_hex: color }), "Cargá al menos dos opciones.").max(20, "Se pueden cargar hasta 20 opciones."),
 });
 
+const CommunityContentSchema = CommunitySchema.pick({ question: true, description: true, badge_label: true }).extend({
+  id,
+  options: z.array(z.object({ id, label: required("Opción", 80, "Ninguna opción puede quedar sin nombre."), color_hex: color }), "Las opciones no son válidas.").max(100, "Las opciones no son válidas."),
+});
+
 const CandidateSchema = z.object({
   id: id.nullable(),
   name: required("Nombre", 80, "Falta el nombre."),
@@ -109,7 +114,7 @@ const SettingsSchema = z.object({
 // ---------- Ejecución ----------
 
 /** Exige sesión de admin, valida, ejecuta y refresca el sitio público. RLS vuelve a controlar en la base. Un texto devuelto por `run` es un error para mostrar. */
-async function mutate<S extends z.ZodType>(schema: S, input: unknown, run: (db: Db, data: z.output<S>) => PromiseLike<DbResult> | string): Promise<Result> {
+async function mutate<S extends z.ZodType>(schema: S, input: unknown, run: (db: Db, data: z.output<S>) => PromiseLike<DbResult | string> | string): Promise<Result> {
   const db = await adminClient();
   if (!db) return err("Tu sesión venció. Volvé a ingresar.");
   const parsed = schema.safeParse(input);
@@ -203,6 +208,36 @@ export async function updateCommunitySchedule(pollId: string, input: ScheduleInp
   return mutate(z.object({ id, schedule: z.object(schedule) }), { id: pollId, schedule: input }, (db, v) => {
     const row = parseSchedule(v.schedule);
     return typeof row === "string" ? row : db.from("community_polls").update(row).eq("id", v.id);
+  });
+}
+
+export type CommunityContentInput = {
+  id: string;
+  question: string;
+  description: string;
+  badge_label: string;
+  options: { id: string; label: string; color_hex: string }[];
+};
+
+/** Corrige textos y colores. Cada opción conserva su id, así que los votos no se tocan. El slug tampoco cambia: los links compartidos siguen andando. */
+export async function updateCommunityContent(input: CommunityContentInput): Promise<Result> {
+  return mutate(CommunityContentSchema, input, (db, poll) => {
+    if (new Set(poll.options.map((o) => o.label.toLowerCase())).size !== poll.options.length) return "Hay opciones repetidas.";
+    const save = async (): Promise<DbResult | string> => {
+      const { data, error } = await db.from("community_options").select("id").eq("community_poll_id", poll.id);
+      if (error) return { error };
+      // Tienen que ser exactamente las opciones de esta encuesta: acá no se agregan, quitan ni mueven.
+      const sent = new Set(poll.options.map((o) => o.id.toLowerCase()));
+      if (!data.length || sent.size !== poll.options.length || sent.size !== data.length || data.some((o) => !sent.has(o.id))) return "La encuesta cambió o ya no existe. Recargá la página.";
+      // Un solo upsert guarda todas las opciones juntas y no incluye votes_count.
+      const options = await db.from("community_options").upsert(poll.options.map((o) => ({ ...o, community_poll_id: poll.id })), { onConflict: "id" });
+      if (options.error) return options;
+      return db
+        .from("community_polls")
+        .update({ question: poll.question, description: poll.description || null, badge_label: poll.badge_label.toUpperCase() || null })
+        .eq("id", poll.id);
+    };
+    return save();
   });
 }
 
