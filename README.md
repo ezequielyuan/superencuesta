@@ -61,7 +61,7 @@ para publicar desde la web: el botón copia el link y abre la placa vertical par
 - Origen propio obligatorio, filtro de User-Agent y campo trampa (`website_url`).
 - Cloudflare Turnstile: creá un widget en dash.cloudflare.com > Turnstile con tu dominio y cargá `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y
   `TURNSTILE_SECRET_KEY`. Después hay que volver a desplegar. Sin claves se vota sin este control; con una sola, no se puede votar.
-- Un voto por dispositivo y hasta 10 por red en cada encuesta. El límite por red está en la base, en `private.limit_votes_per_ip`.
+- Un voto por dispositivo y hasta 30 por red en cada encuesta. El límite por red está en la base, en `private.limit_votes_per_ip`.
 - Auditoría en `/admin`, pestaña Comunidad: votos por provincia, ciudad y horario.
 
 ## Seguridad

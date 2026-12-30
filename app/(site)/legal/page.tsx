@@ -146,7 +146,7 @@ export default async function LegalPage() {
         </p>
         <h3>Un voto por dispositivo</h3>
         <p>
-          Aceptamos un voto por dispositivo y hasta diez por conexión a internet en cada encuesta, y filtramos los envíos automatizados.
+          Aceptamos un voto por dispositivo y hasta 30 por conexión a internet en cada encuesta, y filtramos los envíos automatizados.
           Estos controles reducen los votos repetidos, pero ningún sistema sin registro es infalible. También pueden frenar a personas
           distintas que comparten la misma conexión.
         </p>
