@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronUp, Copy, Download, Link2, Share2, X } from "lucide-react";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type SyntheticEvent } from "react";
 import { fmtPct } from "@/lib/format";
 import { makePlate, PLATE_FORMATS, type PlateFormat } from "@/lib/plate";
 import { copyText, shareLinks } from "@/lib/share";
@@ -26,8 +26,9 @@ const NETWORKS = [
   { id: "instagram", name: "Instagram" },
   { id: "facebook", name: "Facebook" },
   { id: "x", name: "X (Twitter)" },
+  { id: "tiktok", name: "TikTok" },
 ] as const;
-type Network = (typeof NETWORKS)[number]["id"];
+export type Network = (typeof NETWORKS)[number]["id"];
 
 const isMobile = () =>
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -57,9 +58,11 @@ type ModalProps = {
   initialFormat?: PlateFormat;
   /** Aviso que aparece cuando la imagen ya está lista. */
   notice?: string;
+  /** Red a la que se comparte sola la placa apenas está lista, sin pasar por el menú. */
+  autoShare?: Network;
 };
 
-export function ShareCardModal({ data, onClose, initialFormat = "square", notice: initialNotice }: ModalProps) {
+export function ShareCardModal({ data, onClose, initialFormat = "square", notice: initialNotice, autoShare }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [format, setFormat] = useState<PlateFormat>(initialFormat);
@@ -71,6 +74,13 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
   const id = `${format}-${attempt}`;
   const current = made?.id === id ? made : undefined;
   const file = current?.file; // undefined: generando, null: falló
+
+  const autoShared = useRef(false);
+  const onReady = useEffectEvent((ready: File) => {
+    if (!autoShare || autoShared.current) return;
+    autoShared.current = true;
+    void shareTo(autoShare, ready);
+  });
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -85,6 +95,7 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
         if (!alive) return;
         url = URL.createObjectURL(result);
         setMade({ id, file: result, url });
+        onReady(result);
       },
       (e) => {
         console.error("placa", e);
@@ -97,31 +108,38 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
     };
   }, [id, format, data]);
 
-  async function shareTo(network: Network) {
-    if (!file) return;
+  async function shareTo(network: Network, file: File) {
     setMenuOpen(false);
     const name = NETWORKS.find((n) => n.id === network)!.name;
     const mobile = isMobile();
     const payload = { files: [file], text: `${data.text} ${data.url}` };
 
     if (mobile && navigator.canShare?.(payload)) {
-      // Instagram descarta el texto: el link queda copiado para pegarlo en la historia. Sin await, para no perder el toque.
+      // Instagram y TikTok descartan el texto: queda copiado para pegarlo. Sin await, para no perder el toque.
       if (network === "instagram") void copyText(data.url);
+      if (network === "tiktok") void copyText(payload.text);
       try {
         await navigator.share(payload);
         return;
       } catch (e) {
-        if ((e as Error).name === "AbortError") return;
+        const reason = (e as Error).name;
+        if (reason === "AbortError") return;
+        // El navegador exige un toque más reciente: la imagen ya está lista, alcanza con tocar de nuevo.
+        if (reason === "NotAllowedError") return setNotice({ text: `Placa lista — tocá “Compartir placa” y elegí ${name}.` });
       }
     }
 
     const links = shareLinks(data.text, data.url, !mobile);
-    const href = network === "instagram" ? "https://www.instagram.com/" : links[network];
+    const href = network === "instagram" ? "https://www.instagram.com/" : network === "tiktok" ? "https://www.tiktok.com/upload" : links[network];
     // Se copia antes de abrir la ventana: el portapapeles exige que esta página tenga el foco.
-    const copied = network === "instagram" ? await copyText(data.url) : await copyImage(file);
+    const copied = network === "instagram" ? await copyText(data.url) : network === "tiktok" ? await copyText(payload.text) : await copyImage(file);
     saveFile(file);
     const win = window.open(href, "_blank");
     if (win) win.opener = null;
+    const link = { href, label: `Abrir ${name}` };
+    if (network === "tiktok") {
+      return setNotice({ text: copied ? "Placa descargada y texto copiado — subila en TikTok." : "Placa descargada — subila en TikTok. El texto no se pudo copiar.", link });
+    }
     setNotice({
       text: [
         win ? "Placa lista — adjuntala en la ventana que se abrió." : `Placa lista — abrí ${name} y adjuntala.`,
@@ -129,7 +147,7 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
         copied && (network === "instagram" ? "El link quedó copiado." : "También quedó copiado: podés pegarlo."),
         network === "facebook" && "La ventana de Facebook comparte el link; para subir la imagen, creá una publicación.",
       ].filter(Boolean).join(" "),
-      link: { href, label: `Abrir ${name}` },
+      link,
     });
   }
 
@@ -146,11 +164,11 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
     setNotice({ text: (await copyText(data.url)) ? "¡Link copiado!" : `No se pudo copiar. El link es ${data.url}` });
   }
 
-  /** Escape cierra primero el menú y después el modal. */
+  /** Escape cierra primero el menú y después el modal. Sin esperar al evento `close`, que puede llegar tarde y cerrar una placa recién reabierta. */
   function onCancel(e: SyntheticEvent) {
-    if (!menuOpen) return;
     e.preventDefault();
-    setMenuOpen(false);
+    if (menuOpen) setMenuOpen(false);
+    else onClose();
   }
 
   const item = "flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-raised";
@@ -224,7 +242,7 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
           </button>
           <div id="menu-placa" hidden={!menuOpen} role="group" aria-label="Compartir placa en" className="absolute bottom-full right-0 mb-2 grid w-56 rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/60">
             {NETWORKS.map((n) => (
-              <button key={n.id} type="button" className={item} onClick={() => void shareTo(n.id)}>
+              <button key={n.id} type="button" className={item} onClick={() => file && void shareTo(n.id, file)}>
                 <BrandIcon name={n.id} className="size-5" /> {n.name}
               </button>
             ))}

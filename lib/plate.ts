@@ -247,7 +247,9 @@ export async function makePlate(data: ShareData, format: PlateFormat): Promise<F
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("canvas 2d no disponible");
   draw(ctx, data, format, family);
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
-  if (!blob) throw new Error("toBlob no devolvió la imagen");
-  return new File([blob], `${data.fileName}-${hint}.png`, { type: "image/png" });
+  // Con toDataURL y no toBlob, que espera a que el navegador esté desocupado: el celular exige compartir enseguida del toque.
+  const [head, base64] = canvas.toDataURL("image/png").split(",");
+  if (!base64 || !head.includes("image/png")) throw new Error("el canvas no devolvió la imagen");
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return new File([bytes], `${data.fileName}-${hint}.png`, { type: "image/png" });
 }

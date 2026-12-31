@@ -165,7 +165,7 @@ export default async function LegalPage() {
           <p>El correo de contacto se publicará en esta sección.</p>
         )}
         <p>También podés encontrarnos en nuestras redes oficiales:</p>
-        <SocialLinks className="flex! list-none! pl-0! [&_a]:text-ink! [&_a]:no-underline!" />
+        <SocialLinks className="flex! flex-wrap list-none! pl-0! [&_a]:text-ink! [&_a]:no-underline!" />
       </Section>
     </div>
   );

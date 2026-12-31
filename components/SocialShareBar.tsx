@@ -8,7 +8,7 @@ import { copyText, pollPlate, shareLinks, shareText } from "@/lib/share";
 import { SITE_URL } from "@/lib/site";
 import type { CommunityPoll, ShareData, VoteStat } from "@/lib/types";
 import { BrandIcon } from "./BrandIcon";
-import { ShareCardModal } from "./ShareCardModal";
+import { ShareCardModal, type Network } from "./ShareCardModal";
 
 const ITEM = "group flex min-h-13 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-line text-[11px] font-medium leading-none tracking-tight max-[359px]:text-[9.5px] transition-colors";
 const ICON = "size-5 transition-colors";
@@ -28,7 +28,7 @@ export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Pr
   const url = SITE_URL + path;
   const links = shareLinks(shareText(poll.question, phase), url);
   const [copied, setCopied] = useState(false);
-  const [plate, setPlate] = useState<{ data: ShareData; story: boolean; notice?: string } | null>(null);
+  const [plate, setPlate] = useState<{ data: ShareData; story: boolean; notice?: string; autoShare?: Network } | null>(null);
 
   useEffect(() => {
     if (!copied) return;
@@ -55,7 +55,7 @@ export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Pr
 
   return (
     <div className="mt-5 border-t border-line pt-4">
-      <div role="group" aria-label="Compartir esta encuesta" className="grid grid-cols-5 gap-1.5 sm:gap-2">
+      <div role="group" aria-label="Compartir esta encuesta" className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
         <a href={links.whatsapp} target="_blank" rel="noopener noreferrer" className={`${ITEM} hover:border-[#25d366] hover:bg-[#25d366]/15`}>
           <BrandIcon name="whatsapp" className={`${ICON} group-hover:text-[#25d366]`} /> WhatsApp
         </a>
@@ -68,6 +68,9 @@ export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Pr
         <a href={links.x} target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" className={`${ITEM} hover:border-ink hover:bg-ink hover:text-bg`}>
           <BrandIcon name="x" className={ICON} /> X
         </a>
+        <button type="button" onClick={() => setPlate({ data: pollPlate(poll, phase, stats), story: true, autoShare: "tiktok" })} className={`${ITEM} hover:border-[#fe2c55] hover:bg-[#fe2c55]/15`}>
+          <BrandIcon name="tiktok" className={`${ICON} group-hover:text-[#fe2c55]`} /> TikTok
+        </button>
         <button type="button" onClick={() => void copy()} className={`${ITEM} hover:border-mute hover:bg-raised`}>
           {copied ? <Check className={`${ICON} text-ok`} strokeWidth={3} aria-hidden /> : <Copy className={ICON} aria-hidden />}
           <span aria-live="polite" className={copied ? "text-ok" : undefined}>{copied ? "¡Copiado!" : "Copiar"}</span>
@@ -81,7 +84,7 @@ export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Pr
         </div>
       )}
 
-      {plate && <ShareCardModal data={plate.data} initialFormat={plate.story ? "story" : "square"} notice={plate.notice} onClose={() => setPlate(null)} />}
+      {plate && <ShareCardModal data={plate.data} initialFormat={plate.story ? "story" : "square"} notice={plate.notice} autoShare={plate.autoShare} onClose={() => setPlate(null)} />}
     </div>
   );
 }
