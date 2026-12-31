@@ -5,6 +5,8 @@ import { useState } from "react";
 import { districtName, VOTE_DISTRICTS } from "@/lib/districts";
 import { fmtPct, fmtVotes } from "@/lib/format";
 import { communityBars, leaderOf } from "@/lib/results";
+import { shareText } from "@/lib/share";
+import { SITE_URL } from "@/lib/site";
 import { AGE_RANGES, type CommunityPoll, type ShareData } from "@/lib/types";
 import { ResultBars } from "./ResultBars";
 import { ShareButton } from "./ShareCardModal";
@@ -36,6 +38,8 @@ export function CommunityResults({ poll, live, district, onDistrictChange, final
     bars,
     footnote: `${fmtVotes(total)}. Consulta abierta, no es una muestra representativa.`,
     fileName: `superencuesta-${final ? "resultado-final" : "comunidad"}-${[district, age].filter(Boolean).join("-").toLowerCase().replace("+", "mas")}`,
+    text: final ? shareText(poll.question, "closed") : `📊 Así va la votación en SuperEncuesta: ${poll.question} 👇`,
+    url: `${SITE_URL}/encuestas/${poll.slug}`,
   };
 
   const totals = final ? communityBars(poll, stats ?? [], {}).bars : [];

@@ -1,48 +1,76 @@
 "use client";
 
-import { Check, Download, Share2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, ChevronUp, Copy, Download, Link2, Share2, X } from "lucide-react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { fmtPct } from "@/lib/format";
-import { SITE_URL } from "@/lib/site";
+import { makePlate, PLATE_FORMATS, type PlateFormat } from "@/lib/plate";
+import { copyText, shareLinks } from "@/lib/share";
 import type { ShareData } from "@/lib/types";
-
-const FORMATS = {
-  square: { label: "Cuadrado", hint: "1080x1080", w: 1080, h: 1080, scale: 0.27, maxBars: 5 },
-  story: { label: "Vertical", hint: "1080x1920", w: 1080, h: 1920, scale: 0.2, maxBars: 8 },
-} as const;
-type Format = keyof typeof FORMATS;
+import { BrandIcon } from "./BrandIcon";
 
 export function ShareButton({ data, className = "btn btn-alt", label }: { data: ShareData; className?: string; label?: string }) {
-  const [open, setOpen] = useState(false);
+  // Copia de los datos al abrir: los votos que siguen entrando no reinician la placa mientras se comparte.
+  const [plate, setPlate] = useState<ShareData | null>(null);
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
+      <button type="button" className={className} onClick={() => setPlate(data)}>
         {label ? <Download size={16} aria-hidden /> : <Share2 size={16} aria-hidden />} {label ?? "Crear placa"}
       </button>
-      {open && <ShareCardModal data={data} onClose={() => setOpen(false)} />}
+      {plate && <ShareCardModal data={plate} onClose={() => setPlate(null)} />}
     </>
   );
 }
 
+const NETWORKS = [
+  { id: "whatsapp", name: "WhatsApp" },
+  { id: "instagram", name: "Instagram" },
+  { id: "facebook", name: "Facebook" },
+  { id: "x", name: "X (Twitter)" },
+] as const;
+type Network = (typeof NETWORKS)[number]["id"];
+
+const isMobile = () =>
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/** Copia el PNG. false si el navegador no lo permite o no responde. */
+async function copyImage(file: File) {
+  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) return false;
+  const write = navigator.clipboard.write([new ClipboardItem({ "image/png": file })]).then(() => true, () => false);
+  return Promise.race([write, new Promise<boolean>((r) => setTimeout(() => r(false), 1500))]);
+}
+
+function saveFile(file: File) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+type Notice = { text: string; link?: { href: string; label: string } };
+
 type ModalProps = {
+  /** Tiene que ser siempre el mismo objeto mientras el modal está abierto. */
   data: ShareData;
   onClose: () => void;
-  initialFormat?: Format;
+  initialFormat?: PlateFormat;
   /** Aviso que aparece cuando la imagen ya está lista. */
   notice?: string;
 };
 
-export function ShareCardModal({ data, onClose, initialFormat = "square", notice }: ModalProps) {
+export function ShareCardModal({ data, onClose, initialFormat = "square", notice: initialNotice }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const card = useRef<HTMLDivElement>(null);
-  const [format, setFormat] = useState<Format>(initialFormat);
-  const [made, setMade] = useState<{ id: string; file: File | null }>();
+  const menu = useRef<HTMLDivElement>(null);
+  const [format, setFormat] = useState<PlateFormat>(initialFormat);
+  const [made, setMade] = useState<{ id: string; file: File | null; url?: string }>();
   const [attempt, setAttempt] = useState(0);
-  const f = FORMATS[format];
-  const id = `${format}-${attempt}-${JSON.stringify(data)}`;
-  const file = made?.id === id ? made.file : undefined; // undefined: generando, null: falló
-  const canShare = !!file && !!navigator.canShare?.({ files: [file] });
-  const sharePrimary = !!notice && canShare;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(initialNotice ? { text: initialNotice } : null);
+  const f = PLATE_FORMATS[format];
+  const id = `${format}-${attempt}`;
+  const current = made?.id === id ? made : undefined;
+  const file = current?.file; // undefined: generando, null: falló
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -51,51 +79,90 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
   // La imagen se genera al abrir: el celular solo deja compartir si la respuesta al toque es inmediata.
   useEffect(() => {
     let alive = true;
-    const { w, h, hint } = FORMATS[format];
-    async function make() {
-      let result: File | null = null;
-      try {
-        const { toBlob } = await import("html-to-image");
-        await document.fonts.ready;
-        if (!alive || !card.current) return;
-        const blob = await toBlob(card.current, { width: w, height: h, pixelRatio: 1, style: { transform: "none" } });
-        if (blob) result = new File([blob], `${data.fileName}-${hint}.png`, { type: "image/png" });
-      } catch (e) {
-        console.error(e);
-      }
-      if (alive) setMade({ id, file: result });
-    }
-    void make();
+    let url: string | undefined;
+    makePlate(data, format).then(
+      (result) => {
+        if (!alive) return;
+        url = URL.createObjectURL(result);
+        setMade({ id, file: result, url });
+      },
+      (e) => {
+        console.error("placa", e);
+        if (alive) setMade({ id, file: null });
+      },
+    );
     return () => {
       alive = false;
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [id, format, data.fileName]);
+  }, [id, format, data]);
 
-  function download() {
+  async function shareTo(network: Network) {
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }
+    setMenuOpen(false);
+    const name = NETWORKS.find((n) => n.id === network)!.name;
+    const mobile = isMobile();
+    const payload = { files: [file], text: `${data.text} ${data.url}` };
 
-  async function share() {
-    if (!file) return;
-    if (!canShare) return download();
-    try {
-      await navigator.share({ files: [file], title: data.title });
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") download();
+    if (mobile && navigator.canShare?.(payload)) {
+      // Instagram descarta el texto: el link queda copiado para pegarlo en la historia. Sin await, para no perder el toque.
+      if (network === "instagram") void copyText(data.url);
+      try {
+        await navigator.share(payload);
+        return;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+      }
     }
+
+    const links = shareLinks(data.text, data.url, !mobile);
+    const href = network === "instagram" ? "https://www.instagram.com/" : links[network];
+    // Se copia antes de abrir la ventana: el portapapeles exige que esta página tenga el foco.
+    const copied = network === "instagram" ? await copyText(data.url) : await copyImage(file);
+    saveFile(file);
+    const win = window.open(href, "_blank");
+    if (win) win.opener = null;
+    setNotice({
+      text: [
+        win ? "Placa lista — adjuntala en la ventana que se abrió." : `Placa lista — abrí ${name} y adjuntala.`,
+        "El PNG se descargó.",
+        copied && (network === "instagram" ? "El link quedó copiado." : "También quedó copiado: podés pegarlo."),
+        network === "facebook" && "La ventana de Facebook comparte el link; para subir la imagen, creá una publicación.",
+      ].filter(Boolean).join(" "),
+      link: { href, label: `Abrir ${name}` },
+    });
   }
 
+  async function copyPlate() {
+    if (!file) return;
+    setMenuOpen(false);
+    if (await copyImage(file)) return setNotice({ text: "¡Imagen copiada! Pegala donde quieras." });
+    saveFile(file);
+    setNotice({ text: "Tu navegador no permite copiar imágenes, así que descargamos el PNG." });
+  }
+
+  async function copyLink() {
+    setMenuOpen(false);
+    setNotice({ text: (await copyText(data.url)) ? "¡Link copiado!" : `No se pudo copiar. El link es ${data.url}` });
+  }
+
+  /** Escape cierra primero el menú y después el modal. */
+  function onCancel(e: SyntheticEvent) {
+    if (!menuOpen) return;
+    e.preventDefault();
+    setMenuOpen(false);
+  }
+
+  const item = "flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-raised";
   return (
     <dialog
       ref={dialog}
       onClose={onClose}
-      onClick={(e) => e.target === dialog.current && onClose()}
+      onCancel={onCancel}
+      onClick={(e) => {
+        if (e.target === dialog.current) onClose();
+        else if (!menu.current?.contains(e.target as Node)) setMenuOpen(false);
+      }}
       aria-label="Crear placa para redes"
       className="m-auto w-[min(94vw,26rem)] rounded-2xl border border-line bg-surface p-4 text-ink backdrop:bg-black/70"
     >
@@ -106,103 +173,67 @@ export function ShareCardModal({ data, onClose, initialFormat = "square", notice
         </button>
       </div>
 
-      {notice && (
-        <p role="status" className="mt-1 flex items-start gap-2 rounded-xl bg-raised p-3 text-sm font-medium">
-          {file ? <><Check size={18} strokeWidth={3} className="shrink-0 text-ok" aria-hidden /> {notice}</> : file === undefined && "Preparando tu placa…"}
-        </p>
-      )}
-
       <div className="mt-2 grid grid-cols-2 gap-2">
-        {(Object.keys(FORMATS) as Format[]).map((k) => (
+        {(Object.keys(PLATE_FORMATS) as PlateFormat[]).map((k) => (
           <button key={k} type="button" aria-pressed={format === k} onClick={() => setFormat(k)} className={`btn flex-col gap-0 py-1.5 ${format === k ? "btn-main" : "btn-alt"}`}>
-            {FORMATS[k].label}
-            <span className="text-xs font-normal">{FORMATS[k].hint}</span>
+            {PLATE_FORMATS[k].label}
+            <span className="text-xs font-normal">{PLATE_FORMATS[k].hint}</span>
           </button>
         ))}
       </div>
 
-      <div className="mx-auto my-4 overflow-hidden rounded-lg" style={{ width: f.w * f.scale, height: f.h * f.scale }}>
-        <div ref={card} style={{ width: f.w, height: f.h, transform: `scale(${f.scale})`, transformOrigin: "0 0" }}>
-          <CardArt data={data} tall={format === "story"} maxBars={f.maxBars} />
-        </div>
+      <div className="my-4 grid h-[min(46dvh,24rem)] place-items-center">
+        {current?.url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- es el PNG recién generado, no hay nada que optimizar
+          <img
+            src={current.url}
+            width={f.w}
+            height={f.h}
+            alt={`Vista previa. ${data.title}: ${data.bars.map((b) => (data.optionsOnly ? b.label : `${b.label} ${fmtPct(b.pct)}`)).join(", ")}`}
+            className="h-auto max-h-[min(46dvh,24rem)] w-auto max-w-full rounded-lg border border-line"
+          />
+        ) : file === null ? (
+          <div role="alert" className="grid justify-items-center gap-3 text-center text-sm text-danger">
+            No se pudo generar la imagen.
+            <button type="button" className="btn btn-alt" onClick={() => setAttempt((n) => n + 1)}>Reintentar</button>
+          </div>
+        ) : (
+          <p className="text-sm text-mute">Preparando tu placa…</p>
+        )}
       </div>
 
-      {file === null && (
-        <div role="alert" className="mb-3 flex items-center justify-between gap-2 text-sm text-danger">
-          No se pudo generar la imagen.
-          <button type="button" className="btn btn-alt" onClick={() => setAttempt((n) => n + 1)}>Reintentar</button>
-        </div>
-      )}
-      <div className={`grid gap-2 ${sharePrimary ? "grid-cols-[1fr_auto]" : "grid-cols-[auto_1fr]"}`}>
-        <button type="button" disabled={!file} onClick={() => void share()} className={`btn ${sharePrimary ? "btn-main" : "btn-alt"}`}>
-          <Share2 size={16} aria-hidden /> Compartir
-        </button>
-        <button type="button" disabled={!file} onClick={download} className={`btn ${sharePrimary ? "btn-alt" : "btn-main"}`}>
-          <Download size={16} aria-hidden /> {file === undefined ? "Generando…" : "Descargar PNG"}
-        </button>
-      </div>
-    </dialog>
-  );
-}
-
-/** Arte de la placa en tamaño real. Colores fijos: sale igual en tema claro u oscuro. */
-function CardArt({ data, tall, maxBars }: { data: ShareData; tall: boolean; maxBars: number }) {
-  const bars = data.bars.slice(0, maxBars);
-  const hidden = data.bars.length - bars.length;
-  const max = Math.max(...bars.map((b) => b.pct), 1);
-  const host = new URL(SITE_URL).host;
-  return (
-    <div
-      style={{
-        width: "100%", height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column",
-        justifyContent: "space-between", padding: tall ? "210px 80px 250px" : "52px 72px 56px",
-        background: "#0b1220", color: "#eef2fa", borderTop: "18px solid #ffc52e",
-      }}
-    >
-      <div>
-        <div style={{ fontSize: 30, color: "#9fadc8", fontWeight: 600 }}>{data.kicker}</div>
-        <div style={{ fontSize: tall ? 80 : 54, fontWeight: 800, lineHeight: 1.08, marginTop: tall ? 14 : 8 }}>{data.title}</div>
-        <div style={{ display: "inline-block", marginTop: tall ? 24 : 18, padding: tall ? "8px 20px" : "5px 16px", borderRadius: 12, background: "#ffc52e", color: "#1b1400", fontSize: tall ? 40 : 28, fontWeight: 700 }}>
-          {data.segment}
-        </div>
-        {data.locality && (
-          <div style={{ display: "inline-block", marginTop: tall ? 24 : 18, marginLeft: 14, padding: tall ? "5px 18px" : "2px 14px", borderRadius: 12, border: "3px solid #2a3857", color: "#eef2fa", fontSize: tall ? 40 : 28, fontWeight: 600 }}>
-            {data.locality}
+      <div role="status">
+        {file && notice && (
+          <div className="mb-3 flex items-start gap-2 rounded-xl bg-raised p-3 text-sm font-medium">
+            <Check size={18} strokeWidth={3} className="mt-0.5 shrink-0 text-ok" aria-hidden />
+            <p className="min-w-0 wrap-anywhere">
+              {notice.text}{" "}
+              {notice.link && <a href={notice.link.href} target="_blank" rel="noopener noreferrer" className="text-link underline underline-offset-4">{notice.link.label}</a>}
+            </p>
           </div>
         )}
       </div>
 
-      <div style={{ display: "grid", gap: data.optionsOnly && tall ? 24 : tall ? 44 : 14 }}>
-        {data.optionsOnly && bars.map((b) => (
-          <div key={b.key} style={{ display: "flex", alignItems: "center", gap: 24, padding: tall ? "24px 32px" : "12px 24px", borderRadius: 24, background: "#1c2843", fontSize: tall ? 46 : 33, fontWeight: 600 }}>
-            <span style={{ width: tall ? 40 : 28, height: tall ? 40 : 28, borderRadius: 99, background: b.color, flexShrink: 0 }} />
-            {b.label}
+      <div className="grid grid-cols-[auto_1fr] gap-2">
+        <button type="button" disabled={!file} onClick={() => file && saveFile(file)} className="btn btn-alt whitespace-nowrap px-3">
+          <Download size={16} aria-hidden /> {file === undefined ? "Generando…" : "Descargar PNG"}
+        </button>
+        <div ref={menu} className="relative">
+          <button type="button" disabled={!file} aria-expanded={menuOpen} aria-controls="menu-placa" onClick={() => setMenuOpen((o) => !o)} className="btn btn-main w-full whitespace-nowrap px-2">
+            <Share2 size={16} aria-hidden /> Compartir placa <ChevronUp size={16} className={`transition-transform max-[26rem]:hidden ${menuOpen ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          <div id="menu-placa" hidden={!menuOpen} role="group" aria-label="Compartir placa en" className="absolute bottom-full right-0 mb-2 grid w-56 rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/60">
+            {NETWORKS.map((n) => (
+              <button key={n.id} type="button" className={item} onClick={() => void shareTo(n.id)}>
+                <BrandIcon name={n.id} className="size-5" /> {n.name}
+              </button>
+            ))}
+            <span className="my-1 border-t border-line" aria-hidden />
+            <button type="button" className={item} onClick={() => void copyPlate()}><Copy className="size-5" aria-hidden /> Copiar imagen</button>
+            <button type="button" className={item} onClick={() => void copyLink()}><Link2 className="size-5" aria-hidden /> Copiar link</button>
           </div>
-        ))}
-        {data.optionsOnly && hidden > 0 && <div style={{ fontSize: tall ? 36 : 28, color: "#9fadc8" }}>{hidden === 1 ? "y 1 opción más" : `y ${hidden} opciones más`}</div>}
-        {!data.optionsOnly && bars.map((b) => (
-          <div key={b.key}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 24 }}>
-              <span style={{ fontSize: tall ? 46 : 33, fontWeight: 600 }}>{b.label}</span>
-              <span style={{ fontSize: tall ? 60 : 40, fontWeight: 800 }}>{fmtPct(b.pct)}</span>
-            </div>
-            <div style={{ height: tall ? 34 : 20, borderRadius: 99, background: "#1c2843", marginTop: tall ? 8 : 4, overflow: "hidden" }}>
-              <div style={{ width: `${(b.pct / max) * 100}%`, height: "100%", borderRadius: 99, background: b.color }} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 40 }}>
-        <div style={{ fontSize: tall ? 30 : 25, color: "#9fadc8", lineHeight: 1.35, flex: 1 }}>{data.footnote}</div>
-        <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-          <div style={{ fontSize: tall ? 50 : 40 }}>
-            <span style={{ fontWeight: 500 }}>Super</span>
-            <span style={{ fontWeight: 800, color: "#ffc52e" }}>Encuesta</span>
-          </div>
-          {!host.startsWith("localhost") && <div style={{ fontSize: 24, color: "#9fadc8" }}>{host}</div>}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

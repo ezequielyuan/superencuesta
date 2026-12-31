@@ -1,6 +1,7 @@
 import { fmtDayTime, fmtWindow, type Phase } from "./poll-schedule";
 import { fmtVotes } from "./format";
 import { communityBars } from "./results";
+import { SITE_URL } from "./site";
 import type { CommunityPoll, ShareData, VoteStat } from "./types";
 
 export function shareText(question: string, phase: Phase) {
@@ -9,9 +10,19 @@ export function shareText(question: string, phase: Phase) {
   return `🗳 ¡Votá ahora en SuperEncuesta! ${question} — 1 voto por dispositivo 👇`;
 }
 
-export function shareLinks(text: string, url: string) {
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `desktop` abre WhatsApp Web directamente, sin la página intermedia que ofrece la app. */
+export function shareLinks(text: string, url: string, desktop = false) {
   return {
-    whatsapp: `https://api.whatsapp.com/send?text=${encodeURIComponent(`${text} ${url}`)}`,
+    whatsapp: `https://${desktop ? "web" : "api"}.whatsapp.com/send?text=${encodeURIComponent(`${text} ${url}`)}`,
     x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
     facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
   };
@@ -20,7 +31,7 @@ export function shareLinks(text: string, url: string) {
 /** Placa para difundir la encuesta: invita a votar y, con las urnas cerradas, muestra el resultado final. */
 export function pollPlate(poll: CommunityPoll, phase: Phase, stats: VoteStat[] | null): ShareData {
   const { bars, total } = communityBars(poll, stats ?? [], {});
-  const base = { title: poll.question, fileName: `superencuesta-${poll.slug}` };
+  const base = { title: poll.question, fileName: `superencuesta-${poll.slug}`, text: shareText(poll.question, phase), url: `${SITE_URL}/encuestas/${poll.slug}` };
   if (phase === "closed" && total) {
     return { ...base, kicker: "Resultado final · Votación de la comunidad", segment: "Total general", bars, footnote: `${fmtVotes(total)}. Consulta abierta, no es una muestra representativa.` };
   }

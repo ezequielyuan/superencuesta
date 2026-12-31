@@ -2,6 +2,7 @@ import { Coffee, HandCoins, Heart } from "lucide-react";
 import Link from "next/link";
 import { getSettings } from "@/lib/data";
 import { isHttpUrl } from "@/lib/format";
+import { SocialLinks } from "./SocialLinks";
 
 export async function SiteFooter() {
   const { donations } = await getSettings();
@@ -34,6 +35,10 @@ export async function SiteFooter() {
             <Link className="py-2 hover:text-ink" href="/legal#terminos">Términos</Link>
             <Link className="py-2 hover:text-ink" href="/legal#contacto">Contacto</Link>
           </nav>
+        </div>
+        <div className="border-t border-line pt-6 md:col-span-2">
+          <p className="mb-3 text-sm font-semibold">Seguinos en redes</p>
+          <SocialLinks />
         </div>
       </div>
     </footer>

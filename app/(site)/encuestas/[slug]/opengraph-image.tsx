@@ -14,17 +14,17 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
   const schedule = poll && fmtWindow(poll);
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 80px", background: "#0b1220", color: "#eef2fa", borderTop: "20px solid #ffc52e" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 80px", background: "#070B14", color: "#FFFFFF", borderTop: "20px solid #FACC15" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 40 }}>
-          <div style={{ display: "flex" }}>Super<span style={{ color: "#ffc52e" }}>Encuesta</span></div>
+          <div style={{ display: "flex" }}>Super<span style={{ color: "#FACC15" }}>Encuesta</span></div>
           {poll?.badge_label ? (
-            <div style={{ display: "flex", background: "#ffc52e", color: "#1b1400", borderRadius: 12, padding: "8px 22px", fontSize: 30 }}>{poll.badge_label.toUpperCase()}</div>
+            <div style={{ display: "flex", background: "#FACC15", color: "#0B1120", borderRadius: 12, padding: "8px 22px", fontSize: 30 }}>{poll.badge_label.toUpperCase()}</div>
           ) : null}
         </div>
         <div style={{ display: "flex", fontSize: question.length > 110 ? 50 : question.length > 60 ? 64 : 80, lineHeight: 1.12 }}>{question}</div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 34, color: "#9fadc8" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 34, color: "#E2E8F0" }}>
           <span>{schedule ? `Urnas: ${schedule}` : "Votación abierta"}</span>
-          <span style={{ color: "#ffc52e" }}>Votá en SuperEncuesta</span>
+          <span style={{ color: "#FACC15" }}>Votá en SuperEncuesta</span>
         </div>
       </div>
     ),

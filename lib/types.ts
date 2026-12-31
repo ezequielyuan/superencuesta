@@ -54,4 +54,7 @@ export type ShareData = {
   /** Placa de invitación: lista las opciones sin porcentajes. */
   optionsOnly?: boolean;
   fileName: string;
+  /** Texto y link que acompañan a la placa al compartirla. */
+  text: string;
+  url: string;
 };

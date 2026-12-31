@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { SocialLinks } from "@/components/SocialLinks";
 import { getSettings } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { LEGAL_UPDATED } from "@/lib/legal";
@@ -163,6 +164,8 @@ export default async function LegalPage() {
         ) : (
           <p>El correo de contacto se publicará en esta sección.</p>
         )}
+        <p>También podés encontrarnos en nuestras redes oficiales:</p>
+        <SocialLinks className="flex! list-none! pl-0! [&_a]:text-ink! [&_a]:no-underline!" />
       </Section>
     </div>
   );

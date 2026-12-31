@@ -1,10 +1,11 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { districtName } from "@/lib/districts";
+import { DISTRICT_BY_ID, districtName } from "@/lib/districts";
 import { fmtDate, fmtInt } from "@/lib/format";
 import { officeName, type OfficeType } from "@/lib/office";
 import { pollBars } from "@/lib/results";
+import { SITE_URL } from "@/lib/site";
 import type { Poll, ShareData } from "@/lib/types";
 import { ResultBars } from "./ResultBars";
 import { ShareButton } from "./ShareCardModal";
@@ -49,6 +50,8 @@ export function PollDetailPanel({ district, office, polls, poll, onPoll }: Props
       poll.margin_of_error && `Margen ${poll.margin_of_error}`,
     ].filter(Boolean).join(" · "),
     fileName: `superencuesta-${office}-${district.toLowerCase()}-${poll.publish_date}`,
+    text: `📊 ${role} 2027 en ${district === "NAC" ? "Argentina" : districtName(district)}: encuesta de ${poll.pollster}. Mirá todos los datos en SuperEncuesta 👇`,
+    url: `${SITE_URL}${district === "NAC" ? "/" : `/provincia/${DISTRICT_BY_ID[district].slug}`}${office === "gobernador" ? "#gobernador" : ""}`,
   };
 
   return (

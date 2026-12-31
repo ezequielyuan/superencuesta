@@ -4,20 +4,11 @@ import { Check, Copy, ExternalLink, ImageDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Phase } from "@/lib/poll-schedule";
-import { pollPlate, shareLinks, shareText } from "@/lib/share";
+import { copyText, pollPlate, shareLinks, shareText } from "@/lib/share";
 import { SITE_URL } from "@/lib/site";
-import type { CommunityPoll, VoteStat } from "@/lib/types";
+import type { CommunityPoll, ShareData, VoteStat } from "@/lib/types";
 import { BrandIcon } from "./BrandIcon";
 import { ShareCardModal } from "./ShareCardModal";
-
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 const ITEM = "group flex min-h-13 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-line text-[11px] font-medium leading-none tracking-tight max-[359px]:text-[9.5px] transition-colors";
 const ICON = "size-5 transition-colors";
@@ -37,7 +28,7 @@ export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Pr
   const url = SITE_URL + path;
   const links = shareLinks(shareText(poll.question, phase), url);
   const [copied, setCopied] = useState(false);
-  const [plate, setPlate] = useState<{ story: boolean; notice?: string } | null>(null);
+  const [plate, setPlate] = useState<{ data: ShareData; story: boolean; notice?: string } | null>(null);
 
   useEffect(() => {
     if (!copied) return;
@@ -54,6 +45,7 @@ export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Pr
   async function instagram() {
     const ok = await copyText(url);
     setPlate({
+      data: pollPlate(poll, phase, stats),
       story: true,
       notice: ok
         ? "¡Link copiado y placa lista para subir a tu Historia de Instagram!"
@@ -85,11 +77,11 @@ export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Pr
       {(showDetail || showPlate) && (
         <div className="mt-1 flex justify-center gap-2 text-mute">
           {showDetail && <Link href={path} className="btn px-3 font-medium hover:text-ink"><ExternalLink size={14} aria-hidden /> Ver detalle</Link>}
-          {showPlate && <button type="button" onClick={() => setPlate({ story: false })} className="btn px-3 font-medium hover:text-ink"><ImageDown size={14} aria-hidden /> Placa</button>}
+          {showPlate && <button type="button" onClick={() => setPlate({ data: pollPlate(poll, phase, stats), story: false })} className="btn px-3 font-medium hover:text-ink"><ImageDown size={14} aria-hidden /> Crear placa</button>}
         </div>
       )}
 
-      {plate && <ShareCardModal data={pollPlate(poll, phase, stats)} initialFormat={plate.story ? "story" : "square"} notice={plate.notice} onClose={() => setPlate(null)} />}
+      {plate && <ShareCardModal data={plate.data} initialFormat={plate.story ? "story" : "square"} notice={plate.notice} onClose={() => setPlate(null)} />}
     </div>
   );
 }
