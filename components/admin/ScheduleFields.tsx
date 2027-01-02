@@ -15,7 +15,7 @@ export const scheduleOf = (p: CommunityPoll): ScheduleInput => ({
   ends_at: p.ends_at ? toArgentinaInput(Date.parse(p.ends_at)) : "",
 });
 
-const BADGES = ["PRESIDENCIALES 2027", "ELECCIÓN 2027", "EN VIVO", "DEBATE", "ENTREVISTA", "ECONOMÍA", "TEMA DEL DÍA"];
+const BADGES = ["PRESIDENCIALES 2027", "ELECCIÓN 2027", "EN VIVO", "ENCUESTA EN X", "ENCUESTA EN INSTAGRAM", "DEBATE", "ENTREVISTA", "ECONOMÍA", "TEMA DEL DÍA"];
 const HOUR = 60 * 60 * 1000;
 
 const openFor = (hours: number) => {

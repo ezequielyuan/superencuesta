@@ -7,6 +7,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { SingleCommunityPoll } from "@/components/CommunityPollCard";
 import { JsonLd } from "@/components/JsonLd";
 import { getCommunityFeed } from "@/lib/data";
+import { externalNote, isExternal } from "@/lib/external";
 import { fmtWindow, pollPhase } from "@/lib/poll-schedule";
 import { breadcrumbLd, graph, pageMeta, questionLd } from "@/lib/seo";
 
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: PageProps<"/encuestas/[slug]"
   const schedule = fmtWindow(poll);
   const description = [
     poll.description,
-    schedule && `Urnas: ${schedule} (hora argentina).`,
+    isExternal(poll) ? externalNote(poll) : schedule && `Urnas: ${schedule} (hora argentina).`,
     `${phase === "closed" ? "Opciones" : "Votá entre"}: ${poll.options.map((o) => o.label).join(", ")}.`,
   ].filter(Boolean).join(" ");
   return pageMeta({ title: `${poll.question} — ${TITLE[phase]}`, description, path: `/encuestas/${poll.slug}`, ownImage: true });

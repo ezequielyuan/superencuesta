@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { updateCommunityContent } from "@/app/(panel)/admin/actions";
+import { isExternal } from "@/lib/external";
 import type { CommunityPoll } from "@/lib/types";
 import { BadgeField } from "./ScheduleFields";
 import { ColorInput, Field, Message } from "./ui";
@@ -47,7 +48,7 @@ export function EditPollDialog({ poll, onClose }: { poll: CommunityPoll; onClose
             </div>
           ))}
         </fieldset>
-        <p className="text-sm text-mute">Los votos ya emitidos se conservan: cada opción mantiene los suyos aunque le cambies el nombre. El link de la encuesta tampoco cambia.</p>
+        <p className="text-sm text-mute">{isExternal(poll) ? "Los porcentajes y el total de votos no cambian. Para corregirlos, eliminá la encuesta y volvé a importarla." : "Los votos ya emitidos se conservan: cada opción mantiene los suyos aunque le cambies el nombre."} El link de la encuesta tampoco cambia.</p>
         <Message message={message} />
         <div className="flex gap-2">
           <button className="btn btn-main flex-1" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</button>

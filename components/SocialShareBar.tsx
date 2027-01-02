@@ -26,7 +26,7 @@ type Props = {
 export function SocialShareBar({ poll, phase, stats, showDetail, showPlate }: Props) {
   const path = `/encuestas/${poll.slug}`;
   const url = SITE_URL + path;
-  const links = shareLinks(shareText(poll.question, phase), url);
+  const links = shareLinks(shareText(poll, phase), url);
   const [copied, setCopied] = useState(false);
   const [plate, setPlate] = useState<{ data: ShareData; story: boolean; notice?: string; autoShare?: Network } | null>(null);
 

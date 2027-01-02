@@ -6,11 +6,13 @@ import { createCommunityPoll, deleteCommunityPoll, setCommunityActive, setFeatur
 import { useCommunityStats } from "@/components/useCommunityStats";
 import { useNow } from "@/components/useNow";
 import { VOTE_DISTRICTS } from "@/lib/districts";
+import { isExternal } from "@/lib/external";
 import { fmtInt, fmtPct, fmtVotes } from "@/lib/format";
-import { fmtWindow } from "@/lib/poll-schedule";
+import { fmtDayTime, fmtWindow } from "@/lib/poll-schedule";
 import { communityBars, leaderOf } from "@/lib/results";
 import { AGE_RANGES, type CommunityPoll } from "@/lib/types";
 import { EditPollDialog } from "./EditPollDialog";
+import { ImportClosedForm } from "./ImportClosedForm";
 import { EMPTY_SCHEDULE, phaseLabel, ScheduleFields, scheduleOf } from "./ScheduleFields";
 import { ColorInput, Field, Message } from "./ui";
 import { useAction } from "./useAction";
@@ -26,7 +28,7 @@ export function CommunityTab({ polls, at }: { polls: CommunityPoll[]; at: number
   const { pending, message, run } = useAction();
   return (
     <div className="grid gap-4">
-      {creating ? <CreateForm onClose={() => setCreating(false)} /> : (
+      {creating ? <NewPoll onClose={() => setCreating(false)} /> : (
         <button type="button" className="btn btn-main justify-self-start" onClick={() => setCreating(true)}><Plus size={18} aria-hidden /> Nueva encuesta</button>
       )}
       <Message message={message} />
@@ -36,22 +38,28 @@ export function CommunityTab({ polls, at }: { polls: CommunityPoll[]; at: number
           <li key={p.id} className="card p-4">
             <div className="flex flex-wrap items-center gap-2">
               <strong>{p.question}</strong>
-              <span className={`tag bg-raised ${p.is_active ? "text-ok" : "text-mute"}`}>{p.is_active ? phaseLabel(p, now) : "Desactivada"}</span>
+              <span className={`tag bg-raised ${p.is_active ? "text-ok" : "text-mute"}`}>{!p.is_active ? "Desactivada" : isExternal(p) ? "Resultado de redes" : phaseLabel(p, now)}</span>
               {p.badge_label && <span className="tag bg-raised text-link">{p.badge_label}</span>}
               {p.is_featured && <span className="tag bg-accent text-[#1b1400]">Destacada</span>}
             </div>
-            <p className="mt-1 text-sm text-mute">{fmtWindow(p) ?? "Sin horario: abierta hasta que la desactives."}</p>
+            <p className="mt-1 text-sm text-mute">{isExternal(p) ? `${p.external_source} · ${fmtVotes(p.external_total_votes)} · Cerró el ${fmtDayTime(p.ends_at!)}` : fmtWindow(p) ?? "Sin horario: abierta hasta que la desactives."}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn btn-alt" aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><CalendarClock size={16} aria-hidden /> Editar horario</button>
+              {!isExternal(p) && <button type="button" className="btn btn-alt" aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><CalendarClock size={16} aria-hidden /> Editar horario</button>}
               <button type="button" className="btn btn-alt" aria-haspopup="dialog" onClick={() => { setEditing(null); setEditingContent(p.id); }}><Pencil size={16} aria-hidden /> Editar</button>
               <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setCommunityActive(p.id, !p.is_active), p.is_active ? "Encuesta desactivada." : "Encuesta activada.")}>{p.is_active ? "Desactivar" : "Activar"}</button>
-              {!p.is_featured && <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setFeatured(p.id), "Ahora es la encuesta destacada.")}><Star size={16} aria-hidden /> Destacar</button>}
+              {!p.is_featured && !isExternal(p) && <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setFeatured(p.id), "Ahora es la encuesta destacada.")}><Star size={16} aria-hidden /> Destacar</button>}
               <button type="button" className="btn text-danger" disabled={pending} onClick={() => confirm(`¿Eliminar "${p.question}" y todos sus votos? No se puede deshacer.`) && run(() => deleteCommunityPoll(p.id), "Encuesta eliminada.")}>Eliminar</button>
             </div>
             {editing === p.id && <EditSchedule poll={p} onClose={() => setEditing(null)} />}
             {editingContent === p.id && <EditPollDialog poll={p} onClose={() => setEditingContent(null)} />}
-            {p.is_active ? <Breakdown poll={p} /> : <p className="mt-3 text-sm text-mute">Activala para ver el desglose de votos.</p>}
-            <VoteAudit pollId={p.id} />
+            {isExternal(p) ? (
+              <p className="mt-3 border-t border-line pt-3 text-sm">{communityBars(p, [], {}).bars.map((b) => `${b.label} ${fmtPct(b.pct)}`).join(" · ")}</p>
+            ) : (
+              <>
+                {p.is_active ? <Breakdown poll={p} /> : <p className="mt-3 text-sm text-mute">Activala para ver el desglose de votos.</p>}
+                <VoteAudit pollId={p.id} />
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -126,6 +134,24 @@ function StatTable({ title, rows }: { title: string; rows: { label: string; tota
   );
 }
 
+/** Dos caminos: abrir una votación en el sitio o cargar el resultado de una que ya cerró en redes. */
+function NewPoll({ onClose }: { onClose: () => void }) {
+  const [closed, setClosed] = useState(false);
+  return (
+    <section className="card grid gap-4 p-4 sm:p-6">
+      <h2 className="text-xl font-bold">Nueva encuesta</h2>
+      <div className="grid gap-1 rounded-xl bg-raised p-1 sm:grid-cols-2" role="group" aria-label="Tipo de encuesta">
+        {([[false, "Votación en SuperEncuesta"], [true, "Importar resultado cerrado de Redes (X / Instagram)"]] as const).map(([k, text]) => (
+          <button key={text} type="button" aria-pressed={closed === k} onClick={() => setClosed(k)} className={`btn px-2 leading-tight ${closed === k ? "btn-main" : "text-mute hover:text-ink"}`}>{text}</button>
+        ))}
+      </div>
+      {/* Los dos quedan montados para no perder un formulario a medio cargar */}
+      <div hidden={closed}><CreateForm onClose={onClose} /></div>
+      <div hidden={!closed}><ImportClosedForm palette={PALETTE} onClose={onClose} /></div>
+    </section>
+  );
+}
+
 function CreateForm({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState("");
   const [description, setDescription] = useState("");
@@ -135,13 +161,12 @@ function CreateForm({ onClose }: { onClose: () => void }) {
   const setOpt = (i: number, patch: Partial<(typeof options)[number]>) => setOptions(options.map((o, j) => (j === i ? { ...o, ...patch } : o)));
   return (
     <form
-      className="card grid gap-4 p-4 sm:p-6"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => createCommunityPoll({ question, description, options, ...schedule }), "Encuesta creada.", onClose);
       }}
     >
-      <h2 className="text-xl font-bold">Nueva encuesta</h2>
       <Field label="Pregunta"><input required maxLength={200} className="field" value={question} onChange={(e) => setQuestion(e.target.value)} /></Field>
       <Field label="Descripción (opcional)"><input className="field" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       <fieldset className="grid gap-2">

@@ -14,11 +14,12 @@ export type PollResult = {
 
 export type Poll = Omit<Tables<"polls">, "category" | "office_type"> & { office_type: OfficeType; results: PollResult[] };
 
-export type CommunityOption = { id: string; label: string; color: string };
+/** `pct` es el porcentaje publicado por la red; null en las votaciones del sitio. */
+export type CommunityOption = { id: string; label: string; color: string; pct: number | null };
 
 export type CommunityPoll = Pick<
   Tables<"community_polls">,
-  "id" | "slug" | "question" | "description" | "is_featured" | "is_active" | "badge_label" | "starts_at" | "ends_at" | "created_at"
+  "id" | "slug" | "question" | "description" | "is_featured" | "is_active" | "badge_label" | "starts_at" | "ends_at" | "created_at" | "external_source" | "external_url" | "external_total_votes"
 > & { options: CommunityOption[] };
 
 export type VoteStat = Pick<Tables<"community_vote_stats">, "option_id" | "district_id" | "age_range" | "votes">;

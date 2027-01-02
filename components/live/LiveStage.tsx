@@ -8,6 +8,7 @@ import { Logo } from "@/components/Logo";
 import { useCommunityStats } from "@/components/useCommunityStats";
 import { useNow } from "@/components/useNow";
 import { DISTRICTS, districtName, PROVINCES } from "@/lib/districts";
+import { externalNote, isExternal } from "@/lib/external";
 import { fmtDate, fmtInt } from "@/lib/format";
 import { fmtDayTime, pollPhase, sortBySchedule } from "@/lib/poll-schedule";
 import { communityBars, leaderOf, pollBars, type Leader } from "@/lib/results";
@@ -125,9 +126,11 @@ const Empty = ({ children }: { children: ReactNode }) => (
   </Frame>
 );
 
-function VoteScene({ poll, district, now }: { poll: CommunityPoll; district: string; now: number }) {
-  const phase = pollPhase(poll, now);
-  const { stats, failed } = useCommunityStats(poll.id, phase, true);
+function VoteScene({ poll, district: chosen, now }: { poll: CommunityPoll; district: string; now: number }) {
+  const external = isExternal(poll); // resultado traído de redes: fijo y sin desglose por provincia
+  const phase = external ? "closed" : pollPhase(poll, now);
+  const district = external ? "NAC" : chosen;
+  const { stats, failed } = useCommunityStats(external ? undefined : poll.id, phase, true);
   const { bars, total } = communityBars(poll, stats ?? [], { district });
   const leader = phase === "closed" ? leaderOf(bars) : null;
   const tie = bars.length > 1 && bars[0].pct === bars[1].pct;
@@ -143,13 +146,13 @@ function VoteScene({ poll, district, now }: { poll: CommunityPoll; district: str
           <span className="flex items-center gap-[0.5em]"><span className="size-[0.7em] rounded-full bg-[#ef4444] motion-safe:animate-pulse" aria-hidden /> En vivo</span>
         ) : phase === "scheduled" ? "Programada" : "Resultado final"
       }
-      footer={<>{phase !== "closed" && <strong className="text-link">Votá en {HOST}. </strong>}Consulta abierta, no es una muestra representativa.{failed && " Reconectando…"}</>}
+      footer={<>{phase !== "closed" && <strong className="text-link">Votá en {HOST}. </strong>}{isExternal(poll) ? externalNote(poll) : "Consulta abierta, no es una muestra representativa."}{failed && " Reconectando…"}</>}
     >
       <div className="flex flex-wrap items-stretch gap-[2vmin]">
         {phase !== "scheduled" && (
           <div className={box}>
             <span className={small}>{total === 1 ? "Voto" : "Votos"}{district !== "NAC" && ` en ${districtName(district)}`}</span>
-            <span className={big} data-testid="votos">{stats ? <CountUp value={total} format={whole} /> : "…"}</span>
+            <span className={big} data-testid="votos">{stats || external ? <CountUp value={total} format={whole} /> : "…"}</span>
           </div>
         )}
         {phase === "scheduled" && (

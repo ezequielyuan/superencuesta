@@ -2,11 +2,13 @@
 
 import { Check, Lock, ShieldCheck } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
+import { isExternal } from "@/lib/external";
 import { browserFingerprint } from "@/lib/fingerprint";
 import { fmtCountdown, fmtDayTime, fmtWhen, pollPhase, sortBySchedule, type Phase } from "@/lib/poll-schedule";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile-config";
 import type { CommunityPoll } from "@/lib/types";
 import { CommunityResults } from "./CommunityResults";
+import { ExternalResults } from "./ExternalResults";
 import { SocialShareBar } from "./SocialShareBar";
 import { Turnstile } from "./Turnstile";
 import { useCommunityStats, type LiveStats } from "./useCommunityStats";
@@ -62,7 +64,7 @@ export function SingleCommunityPoll({ poll, at }: { poll: CommunityPoll; at: num
 }
 
 function OwnStatsCard({ poll, now, single }: { poll: CommunityPoll; now: number; single?: boolean }) {
-  const live = useCommunityStats(poll.id, pollPhase(poll, now));
+  const live = useCommunityStats(isExternal(poll) ? undefined : poll.id, pollPhase(poll, now));
   const [district, setDistrict] = useState("NAC");
   return <PollCard poll={poll} now={now} live={live} district={district} onDistrictChange={setDistrict} single={single} />;
 }
@@ -73,9 +75,10 @@ function PollCard({ poll, now, live, district, onDistrictChange, single }: CardP
   const voted = useSyncExternalStore(subscribe, () => readVoted(poll.id), () => false);
   const [peek, setPeek] = useState(false);
   const [notice, setNotice] = useState("");
-  const phase = pollPhase(poll, now);
+  const phase = isExternal(poll) ? "closed" : pollPhase(poll, now);
   const resultsShown = phase === "closed" || (phase === "open" && (voted || peek));
-  const hasVotes = !!live.stats?.some((s) => s.votes > 0);
+  const external = isExternal(poll);
+  const hasVotes = external || !!live.stats?.some((s) => s.votes > 0);
   const Title = single ? "h1" : "h3";
   const results = <CommunityResults poll={poll} live={live} district={district} onDistrictChange={onDistrictChange} final={phase === "closed"} />;
 
@@ -83,7 +86,7 @@ function PollCard({ poll, now, live, district, onDistrictChange, single }: CardP
     <article id={poll.slug} className="card min-w-0 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         {poll.badge_label && <span className="tag bg-accent uppercase text-[#1b1400]">{poll.badge_label}</span>}
-        <StatusBadge phase={phase} />
+        <StatusBadge phase={phase} text={external ? "Encuesta cerrada · Resultado final" : undefined} />
       </div>
       <Title className={`wide mt-3 font-extrabold ${single ? "text-2xl leading-tight sm:text-3xl" : "text-xl sm:text-2xl"}`}>{poll.question}</Title>
       {poll.description && <p className="mt-1 text-sm text-mute">{poll.description}</p>}
@@ -92,7 +95,9 @@ function PollCard({ poll, now, live, district, onDistrictChange, single }: CardP
       {phase === "open" && notice && <p role="status" className="mt-4 rounded-xl bg-raised p-3 text-sm font-medium">{notice}</p>}
 
       <div className="mt-5">
-        {phase === "scheduled" ? (
+        {isExternal(poll) ? (
+          <ExternalResults poll={poll} />
+        ) : phase === "scheduled" ? (
           <OptionList poll={poll} locked />
         ) : phase === "closed" ? (
           results
@@ -127,10 +132,10 @@ const STATUS: Record<Phase, { text: string; dot: string }> = {
   closed: { text: "Urnas cerradas · Resultado final", dot: "bg-[#ef4444]" },
 };
 
-export function StatusBadge({ phase }: { phase: Phase }) {
+export function StatusBadge({ phase, text }: { phase: Phase; text?: string }) {
   return (
     <span className="tag gap-1.5 bg-raised uppercase text-ink">
-      <span className={`size-2 shrink-0 rounded-full ${STATUS[phase].dot}`} aria-hidden /> {STATUS[phase].text}
+      <span className={`size-2 shrink-0 rounded-full ${STATUS[phase].dot}`} aria-hidden /> {text ?? STATUS[phase].text}
     </span>
   );
 }

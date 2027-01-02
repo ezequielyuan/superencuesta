@@ -54,7 +54,7 @@ export async function fetchPolls(db: Client): Promise<Poll[]> {
 export async function fetchCommunityPolls(db: Client): Promise<CommunityPoll[]> {
   const { data, error } = await db
     .from("community_polls")
-    .select("id,slug,question,description,is_featured,is_active,badge_label,starts_at,ends_at,created_at,community_options!community_options_community_poll_id_fkey(id,label,color_hex,display_order)")
+    .select("id,slug,question,description,is_featured,is_active,badge_label,starts_at,ends_at,created_at,external_source,external_url,external_total_votes,community_options!community_options_community_poll_id_fkey(id,label,color_hex,external_percentage,display_order)")
     .order("is_featured", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw new Error(`community_polls: ${error.message}`);
@@ -62,7 +62,7 @@ export async function fetchCommunityPolls(db: Client): Promise<CommunityPoll[]> 
     ...p,
     options: community_options
       .sort((a, b) => a.display_order - b.display_order)
-      .map((o) => ({ id: o.id, label: o.label, color: o.color_hex })),
+      .map((o) => ({ id: o.id, label: o.label, color: o.color_hex, pct: o.external_percentage === null ? null : Number(o.external_percentage) })),
   }));
 }
 

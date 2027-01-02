@@ -47,6 +47,7 @@ export type Database = {
           color_hex: string
           community_poll_id: string
           display_order: number
+          external_percentage: number | null
           id: string
           label: string
           votes_count: number
@@ -56,6 +57,7 @@ export type Database = {
           color_hex: string
           community_poll_id: string
           display_order?: number
+          external_percentage?: number | null
           id?: string
           label: string
           votes_count?: number
@@ -64,6 +66,7 @@ export type Database = {
           color_hex?: string
           community_poll_id?: string
           display_order?: number
+          external_percentage?: number | null
           id?: string
           label?: string
           votes_count?: number
@@ -82,6 +85,9 @@ export type Database = {
         Row: {
           badge_label: string | null
           ends_at: string | null
+          external_source: string | null
+          external_total_votes: number | null
+          external_url: string | null
           starts_at: string | null
           created_at: string
           description: string | null
@@ -95,6 +101,9 @@ export type Database = {
         Insert: {
           badge_label?: string | null
           ends_at?: string | null
+          external_source?: string | null
+          external_total_votes?: number | null
+          external_url?: string | null
           starts_at?: string | null
           created_at?: string
           description?: string | null
@@ -107,6 +116,9 @@ export type Database = {
         Update: {
           badge_label?: string | null
           ends_at?: string | null
+          external_source?: string | null
+          external_total_votes?: number | null
+          external_url?: string | null
           starts_at?: string | null
           created_at?: string
           description?: string | null
@@ -422,6 +434,20 @@ export type Database = {
           p_options: Json
           p_question: string
           p_slug: string
+        }
+        Returns: string
+      }
+      import_external_poll: {
+        Args: {
+          p_badge_label: string
+          p_description: string
+          p_ends_at: string
+          p_options: Json
+          p_question: string
+          p_slug: string
+          p_source: string
+          p_total_votes: number
+          p_url: string
         }
         Returns: string
       }

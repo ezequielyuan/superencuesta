@@ -38,7 +38,7 @@ export function CommunityResults({ poll, live, district, onDistrictChange, final
     bars,
     footnote: `${fmtVotes(total)}. Consulta abierta, no es una muestra representativa.`,
     fileName: `superencuesta-${final ? "resultado-final" : "comunidad"}-${[district, age].filter(Boolean).join("-").toLowerCase().replace("+", "mas")}`,
-    text: final ? shareText(poll.question, "closed") : `📊 Así va la votación en SuperEncuesta: ${poll.question} 👇`,
+    text: final ? shareText(poll, "closed") : `📊 Así va la votación en SuperEncuesta: ${poll.question} 👇`,
     url: `${SITE_URL}/encuestas/${poll.slug}`,
   };
 

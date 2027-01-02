@@ -31,6 +31,13 @@ const color = z.string("El color no es válido.").regex(/^#[0-9a-f]{6}$/i, "El c
 const status = z.enum(["draft", "published"], "El estado no es válido.");
 const bool = z.boolean("Dato inválido.");
 
+const percentage = z
+  .string("Los porcentajes van de 0 a 100.")
+  .trim()
+  .regex(/^\d{1,3}([.,]\d{1,4})?$/, "Los porcentajes van de 0 a 100.")
+  .transform((s) => Number(s.replace(",", ".")))
+  .refine((n) => n <= 100, "Los porcentajes van de 0 a 100.");
+
 const schedule = {
   badge_label: text("Etiqueta", 40),
   starts_at: z.string("La fecha de apertura no es válida.").max(16, "La fecha de apertura no es válida."),
@@ -55,12 +62,7 @@ const PollSchema = z.object({
       z.object({
         candidate_id: z.union([id, z.literal("")], "El candidato no es válido."),
         custom_label: text("Nombre", 80),
-        percentage: z
-          .string("Los porcentajes van de 0 a 100.")
-          .trim()
-          .regex(/^\d{1,3}([.,]\d{1,4})?$/, "Los porcentajes van de 0 a 100.")
-          .transform((s) => Number(s.replace(",", ".")))
-          .refine((n) => n <= 100, "Los porcentajes van de 0 a 100."),
+        percentage,
       }),
       "Cargá al menos un resultado.",
     )
@@ -78,6 +80,19 @@ const CommunitySchema = z.object({
 const CommunityContentSchema = CommunitySchema.pick({ question: true, description: true, badge_label: true }).extend({
   id,
   options: z.array(z.object({ id, label: required("Opción", 80, "Ninguna opción puede quedar sin nombre."), color_hex: color }), "Las opciones no son válidas.").max(100, "Las opciones no son válidas."),
+});
+
+const ExternalSchema = z.object({
+  question: required("Pregunta", 200, "Escribí la pregunta."),
+  source: required("Fuente", 80, "Falta la fuente."),
+  url: link(1000, "El link al post tiene que empezar con https://"),
+  badge_label: schedule.badge_label,
+  ends_at: schedule.ends_at,
+  total_votes: z.string("El total de votos no es válido.").trim().regex(/^\d{1,8}$/, "El total de votos tiene que ser un número entero, sin puntos.").transform(Number).refine((n) => n > 0, "El total de votos tiene que ser mayor que cero."),
+  options: z
+    .array(z.object({ label: required("Opción", 80, "Ninguna opción puede quedar sin nombre."), color_hex: color, percentage }), "Cargá al menos dos opciones.")
+    .min(2, "Cargá al menos dos opciones.")
+    .max(20, "Se pueden cargar hasta 20 opciones."),
 });
 
 const CandidateSchema = z.object({
@@ -241,6 +256,15 @@ export async function updateCommunityContent(input: CommunityContentInput): Prom
   });
 }
 
+/** La misma pregunta se puede repetir en otra jornada: "pregunta", "pregunta-2", "pregunta-3"... */
+async function freeSlug(db: Db, slug: string) {
+  const { data, error } = await db.from("community_polls").select("slug").like("slug", `${slug}%`);
+  const taken = new Set(data?.map((p) => p.slug));
+  let free = slug;
+  for (let n = 2; taken.has(free); n++) free = `${slug}-${n}`;
+  return { free, error };
+}
+
 export async function createCommunityPoll(input: ScheduleInput & { question: string; description: string; options: { label: string; color_hex: string }[] }): Promise<Result> {
   return mutate(CommunitySchema, input, (db, poll) => {
     const slug = slugify(poll.question);
@@ -252,12 +276,8 @@ export async function createCommunityPoll(input: ScheduleInput & { question: str
     if (typeof window === "string") return window;
     if (window.ends_at && Date.parse(window.ends_at) <= Date.now()) return "El cierre ya pasó. Elegí una fecha futura.";
     const create = async (): Promise<DbResult> => {
-      // La misma pregunta se puede repetir en otra jornada: "pregunta", "pregunta-2", "pregunta-3"...
-      const { data, error } = await db.from("community_polls").select("slug").like("slug", `${slug}%`);
+      const { free, error } = await freeSlug(db, slug);
       if (error) return { error };
-      const taken = new Set(data.map((p) => p.slug));
-      let free = slug;
-      for (let n = 2; taken.has(free); n++) free = `${slug}-${n}`;
       return db.rpc("create_community_poll", {
         p_slug: free,
         p_question: poll.question,
@@ -266,6 +286,48 @@ export async function createCommunityPoll(input: ScheduleInput & { question: str
         p_badge_label: window.badge_label ?? undefined,
         p_starts_at: window.starts_at ?? undefined,
         p_ends_at: window.ends_at ?? undefined,
+      });
+    };
+    return create();
+  });
+}
+
+export type ExternalPollInput = {
+  question: string;
+  source: string;
+  url: string;
+  badge_label: string;
+  total_votes: string;
+  /** Hora argentina, en el pasado. */
+  ends_at: string;
+  options: { label: string; color_hex: string; percentage: string }[];
+};
+
+/** Publica el resultado final de una encuesta hecha en nuestras redes. Nace cerrada: no recibe votos. */
+export async function importExternalPoll(input: ExternalPollInput): Promise<Result> {
+  return mutate(ExternalSchema, input, (db, poll) => {
+    const slug = slugify(poll.question);
+    if (!slug) return "Escribí la pregunta.";
+    if (new Set(poll.options.map((o) => o.label.toLowerCase())).size !== poll.options.length) return "Hay opciones repetidas.";
+    const ends_at = fromArgentinaInput(poll.ends_at);
+    if (!ends_at) return "Falta la fecha de cierre o no es válida.";
+    if (Date.parse(ends_at) > Date.now()) return "La fecha de cierre tiene que estar en el pasado.";
+    // Cada red redondea a su manera (Instagram, a enteros): se acepta hasta medio punto de diferencia por opción.
+    const sum = poll.options.reduce((a, o) => a + o.percentage, 0);
+    if (Math.abs(sum - 100) > Math.max(1, poll.options.length / 2)) return `Los porcentajes suman ${sum.toFixed(1)}%. Revisalos.`;
+    const create = async (): Promise<DbResult> => {
+      const { free, error } = await freeSlug(db, slug);
+      if (error) return { error };
+      return db.rpc("import_external_poll", {
+        p_slug: free,
+        p_question: poll.question,
+        p_description: "",
+        p_badge_label: poll.badge_label.toUpperCase(),
+        p_ends_at: ends_at,
+        p_source: poll.source,
+        p_url: poll.url,
+        p_total_votes: poll.total_votes,
+        p_options: poll.options,
       });
     };
     return create();
