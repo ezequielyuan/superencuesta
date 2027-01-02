@@ -47,7 +47,7 @@ export default async function HomePage() {
         <p className="mt-3 text-mute sm:text-lg">Tocá tu provincia para ver qué dicen las consultoras y qué vota la gente.</p>
       </div>
       <AdSlot slot="top" />
-      <Explorer polls={polls} community={community.polls.find((p) => p.is_featured) ?? null} cards={community.polls} at={community.at} aside={<BannerSlot slot="sidebar" />} />
+      <Explorer polls={polls} community={community.polls} cards={community.polls} at={community.at} aside={<BannerSlot slot="sidebar" />} />
       <section aria-labelledby="redes" className="mt-12 rounded-2xl border-2 border-accent bg-surface p-4 sm:p-6">
         <h2 id="redes" className="wide mb-4 text-xl font-extrabold sm:text-2xl">Seguinos en nuestras redes oficiales</h2>
         <SocialLinks className="grid grid-cols-1 min-[26rem]:grid-cols-2 lg:grid-cols-3" />

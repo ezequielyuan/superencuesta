@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { memo, type KeyboardEvent } from "react";
 import { PROVINCES } from "@/lib/districts";
 import { fmtPct } from "@/lib/format";
 import { MAP_PATHS } from "@/lib/map-paths";
@@ -19,11 +19,15 @@ const INSETS = [
   { id: "TDF", label: "T. del Fuego y Malvinas", x: 566, y: 704, w: 186, h: 124, viewBox: "376 842 268 162", labelX: 576 },
 ];
 
-export function ArgentinaMap({ leaders, selected, onSelect, className = "mx-auto h-auto max-h-[78dvh] w-full max-w-sm" }: Props) {
+/** Con resultado propio, color pleno; con el resultado general, el mismo color atenuado. */
+export const GENERAL_OPACITY = 0.35;
+
+export const ArgentinaMap = memo(function ArgentinaMap({ leaders, selected, onSelect, className = "mx-auto h-auto max-h-[78dvh] w-full max-w-sm" }: Props) {
   const fill = (id: string) => leaders[id]?.color ?? "var(--map-empty)";
+  const fillOpacity = (id: string) => (leaders[id]?.general ? GENERAL_OPACITY : 1);
   const label = (id: string, name: string) => {
     const l = leaders[id];
-    return l ? `${name}: ${l.label}, ${fmtPct(l.pct)}` : `${name}: sin datos cargados`;
+    return l ? `${name}: ${l.general ? `${l.general}: ` : ""}${l.label}, ${fmtPct(l.pct)}` : `${name}: sin datos cargados`;
   };
   const interactive = (id: string, name: string) => ({
     role: "button",
@@ -49,6 +53,7 @@ export function ArgentinaMap({ leaders, selected, onSelect, className = "mx-auto
           id={`mapa-${p.id}`}
           d={MAP_PATHS[p.id]}
           fill={fill(p.id)}
+          fillOpacity={fillOpacity(p.id)}
           stroke={selected === p.id ? "var(--accent)" : "var(--map-stroke)"}
           strokeWidth={selected === p.id ? 5 : 1.5}
           strokeLinejoin="round"
@@ -69,7 +74,7 @@ export function ArgentinaMap({ leaders, selected, onSelect, className = "mx-auto
             <title>{label(s.id, name)}</title>
             <rect x={s.x} y={s.y} width={s.w} height={s.h} rx="12" fill="var(--bg)" stroke={on ? "var(--accent)" : "var(--line)"} strokeWidth={on ? 5 : 2} />
             <svg x={s.x + 8} y={s.y + 28} width={s.w - 16} height={s.h - 36} viewBox={s.viewBox}>
-              <path d={MAP_PATHS[s.id]} fill={fill(s.id)} stroke="var(--mute)" strokeWidth="0.75" vectorEffect="non-scaling-stroke" />
+              <path d={MAP_PATHS[s.id]} fill={fill(s.id)} fillOpacity={fillOpacity(s.id)} stroke="var(--mute)" strokeWidth="0.75" vectorEffect="non-scaling-stroke" />
             </svg>
             <text x={s.labelX} y={s.y + 20} fontSize="16" fontWeight="600" fill="var(--ink)">
               {s.label}
@@ -79,4 +84,4 @@ export function ArgentinaMap({ leaders, selected, onSelect, className = "mx-auto
       })}
     </svg>
   );
-}
+});

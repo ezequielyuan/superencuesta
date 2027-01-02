@@ -8,6 +8,9 @@ export const isExternal = (p: CommunityPoll): p is ExternalPoll => p.external_so
 /** "Encuesta en X (@SuperEncuestaAR)" -> "Encuesta en X" */
 export const sourceName = (p: ExternalPoll) => p.external_source.replace(/\s*\([^)]*\)$/, "") || p.external_source;
 
+/** "Encuesta en X (@SuperEncuestaAR)" -> "Sondeo en X" */
+export const surveyName = (p: ExternalPoll) => sourceName(p).replace(/^Encuesta\b/, "Sondeo");
+
 const NETWORKS: Record<string, string> = { "x.com": "X", "twitter.com": "X", "instagram.com": "Instagram", "facebook.com": "Facebook", "tiktok.com": "TikTok", "youtube.com": "YouTube" };
 
 /** "Ver el post original en X", según el link. */

@@ -27,6 +27,13 @@ export function sortBySchedule(polls: CommunityPoll[], now: number) {
     .map(({ p }) => p);
 }
 
+/** Las que ya tienen resultados para mostrar: la destacada primero, esté abierta o cerrada, y después las abiertas y las últimas que cerraron. */
+export function pollsWithResults(polls: CommunityPoll[], now: number) {
+  return sortBySchedule(polls, now)
+    .filter((p) => pollPhase(p, now) !== "scheduled")
+    .sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
+}
+
 // ---------- Hora de Argentina: UTC-3 fija, sin depender de la zona del navegador ni del servidor ----------
 
 const AR_OFFSET_MS = 3 * 60 * 60 * 1000;

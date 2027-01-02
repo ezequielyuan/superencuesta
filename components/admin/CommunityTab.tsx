@@ -47,7 +47,7 @@ export function CommunityTab({ polls, at }: { polls: CommunityPoll[]; at: number
               {!isExternal(p) && <button type="button" className="btn btn-alt" aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><CalendarClock size={16} aria-hidden /> Editar horario</button>}
               <button type="button" className="btn btn-alt" aria-haspopup="dialog" onClick={() => { setEditing(null); setEditingContent(p.id); }}><Pencil size={16} aria-hidden /> Editar</button>
               <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setCommunityActive(p.id, !p.is_active), p.is_active ? "Encuesta desactivada." : "Encuesta activada.")}>{p.is_active ? "Desactivar" : "Activar"}</button>
-              {!p.is_featured && !isExternal(p) && <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setFeatured(p.id), "Ahora es la encuesta destacada.")}><Star size={16} aria-hidden /> Destacar</button>}
+              <button type="button" className="btn btn-alt" disabled={pending} onClick={() => run(() => setFeatured(p.is_featured ? null : p.id), p.is_featured ? "Ya no hay encuesta destacada: el mapa muestra la más reciente." : "Ahora es la encuesta destacada.")}><Star size={16} aria-hidden /> {p.is_featured ? "Quitar destacada" : "Destacar"}</button>
               <button type="button" className="btn text-danger" disabled={pending} onClick={() => confirm(`¿Eliminar "${p.question}" y todos sus votos? No se puede deshacer.`) && run(() => deleteCommunityPoll(p.id), "Encuesta eliminada.")}>Eliminar</button>
             </div>
             {editing === p.id && <EditSchedule poll={p} onClose={() => setEditing(null)} />}

@@ -47,26 +47,23 @@ export function CommunityPollGrid({ polls, at, shared }: { polls: CommunityPoll[
   if (!polls.length) return <p className="text-mute">No hay votaciones en este momento. Volvé pronto.</p>;
   return (
     <div className={polls.length > 1 ? "grid items-start gap-6 lg:grid-cols-2" : "mx-auto max-w-2xl"}>
-      {sortBySchedule(polls, now).map((p) =>
-        p.id === shared?.id ? (
-          <PollCard key={p.id} poll={p} now={now} live={shared.live} district={shared.district} onDistrictChange={shared.onDistrictChange} />
-        ) : (
-          <OwnStatsCard key={p.id} poll={p} now={now} />
-        ),
-      )}
+      {sortBySchedule(polls, now).map((p) => (
+        <StatsCard key={p.id} poll={p} now={now} shared={p.id === shared?.id ? shared : undefined} />
+      ))}
     </div>
   );
 }
 
 /** La tarjeta sola, en su propia página. */
 export function SingleCommunityPoll({ poll, at }: { poll: CommunityPoll; at: number }) {
-  return <OwnStatsCard poll={poll} now={useNow(at)} single />;
+  return <StatsCard poll={poll} now={useNow(at)} single />;
 }
 
-function OwnStatsCard({ poll, now, single }: { poll: CommunityPoll; now: number; single?: boolean }) {
-  const live = useCommunityStats(isExternal(poll) ? undefined : poll.id, pollPhase(poll, now));
+/** Siempre el mismo componente: si el mapa pasa a mostrar esta encuesta, no se pierde la opción que alguien estaba por votar. */
+function StatsCard({ poll, now, single, shared }: { poll: CommunityPoll; now: number; single?: boolean; shared?: Shared }) {
+  const own = useCommunityStats(shared || isExternal(poll) ? undefined : poll.id, pollPhase(poll, now));
   const [district, setDistrict] = useState("NAC");
-  return <PollCard poll={poll} now={now} live={live} district={district} onDistrictChange={setDistrict} single={single} />;
+  return <PollCard poll={poll} now={now} live={shared?.live ?? own} district={shared?.district ?? district} onDistrictChange={shared?.onDistrictChange ?? setDistrict} single={single} />;
 }
 
 type CardProps = { poll: CommunityPoll; now: number; live: LiveStats; district: string; onDistrictChange: (id: string) => void; single?: boolean };

@@ -12,8 +12,9 @@ const LIVE_MS = 10_000;
  * `broadcast` (/vivo) lee cada 10 segundos, también con la ventana tapada, como queda al capturarla con OBS.
  */
 export function useCommunityStats(pollId: string | undefined, phase: Phase = "open", broadcast = false) {
-  const [stats, setStats] = useState<VoteStat[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  // Por encuesta: al cambiar de una a otra nunca se mezclan los votos, aunque una respuesta llegue tarde.
+  const [byPoll, setByPoll] = useState<Record<string, VoteStat[]>>({});
+  const [failedId, setFailedId] = useState<string | null>(null);
 
   const load = useCallback(
     async (fresh = false) => {
@@ -24,10 +25,11 @@ export function useCommunityStats(pollId: string | undefined, phase: Phase = "op
         // `final` separa la caché del resultado definitivo de la que quedó con las urnas abiertas.
         const res = await fetch(`/api/results?poll=${pollId}${phase === "closed" ? "&final=1" : ""}${fresh ? `&t=${Date.now()}` : broadcast ? `&t=${Math.floor(Date.now() / 5000)}` : ""}`);
         if (!res.ok) throw new Error(String(res.status));
-        setStats(((await res.json()) as { stats: VoteStat[] }).stats);
-        setFailed(false);
+        const { stats } = (await res.json()) as { stats: VoteStat[] };
+        setByPoll((all) => ({ ...all, [pollId]: stats }));
+        setFailedId((id) => (id === pollId ? null : id));
       } catch {
-        setFailed(true);
+        setFailedId(pollId);
       }
     },
     [pollId, phase, broadcast],
@@ -47,7 +49,7 @@ export function useCommunityStats(pollId: string | undefined, phase: Phase = "op
     };
   }, [load, phase, broadcast]);
 
-  return { stats, failed, refresh: useCallback(() => load(true), [load]) };
+  return { stats: (pollId && byPoll[pollId]) || null, failed: !!pollId && failedId === pollId, refresh: useCallback(() => load(true), [load]) };
 }
 
 export type LiveStats = ReturnType<typeof useCommunityStats>;

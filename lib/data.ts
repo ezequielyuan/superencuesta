@@ -89,7 +89,8 @@ export async function getPolls() {
 /** Encuestas activas y la hora en que se leyeron, que usan las tarjetas hasta que arranca el reloj del navegador. */
 export async function getCommunityFeed() {
   "use cache";
-  cacheLife("minutes");
+  // Como "minutes", pero quien ya está navegando el sitio ve los cambios a los 30 segundos y no a los 5 minutos.
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
   cacheTag(PUBLIC_TAG);
   return { polls: await fetchCommunityPolls(publicClient()), at: Date.now() };
 }

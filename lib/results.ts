@@ -1,9 +1,10 @@
-import { isExternal } from "./external";
+import { isExternal, surveyName } from "./external";
 import type { Bar, CommunityPoll, Poll, VoteStat } from "./types";
 
 export const EMPATE_COLOR = "#A8A29E";
 
-export type Leader = { label: string; color: string; pct: number };
+/** `general` explica por qué una provincia muestra el resultado de todo el país y no uno propio. */
+export type Leader = { label: string; color: string; pct: number; general?: string };
 
 export function pollBars(poll: Poll): Bar[] {
   return poll.results
@@ -39,4 +40,11 @@ export function leaderOf(bars: Bar[]): Leader | null {
   const [a, b] = bars;
   if (b && b.pct === a.pct) return { label: "Empate", color: EMPATE_COLOR, pct: a.pct };
   return { label: a.label, color: a.color, pct: a.pct };
+}
+
+/** Quién lidera en cada provincia. Sin votos propios, o si el sondeo es de una red, vale el resultado general, aclarado en `general`. */
+export function communityLeaders(poll: CommunityPoll, stats: VoteStat[], districts: string[]): Record<string, Leader | null> {
+  const national = leaderOf(communityBars(poll, stats, {}).bars);
+  const general = national && { ...national, general: isExternal(poll) ? `Resultado general · ${surveyName(poll)}` : "Sin votos propios, resultado general" };
+  return Object.fromEntries(districts.map((d) => [d, (!isExternal(poll) && leaderOf(communityBars(poll, stats, { district: d }).bars)) || general]));
 }

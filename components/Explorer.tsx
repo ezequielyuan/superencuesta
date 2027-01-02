@@ -5,18 +5,21 @@ import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DISTRICT_BY_ID, districtName, PROVINCES } from "@/lib/districts";
 import { officeName, type OfficeType } from "@/lib/office";
-import { communityBars, leaderOf, pollBars, type Leader } from "@/lib/results";
+import { isExternal } from "@/lib/external";
+import { pollPhase, pollsWithResults } from "@/lib/poll-schedule";
+import { communityLeaders, leaderOf, pollBars, type Leader } from "@/lib/results";
 import type { CommunityPoll, Poll } from "@/lib/types";
-import { ArgentinaMap } from "./ArgentinaMap";
+import { ArgentinaMap, GENERAL_OPACITY } from "./ArgentinaMap";
+import { CommunityPanel } from "./CommunityPanel";
 import { CommunityPollGrid } from "./CommunityPollCard";
-import { CommunityResults } from "./CommunityResults";
 import { GovernorSummary } from "./GovernorSummary";
 import { PollDetailPanel } from "./PollDetailPanel";
 import { useCommunityStats } from "./useCommunityStats";
+import { useNow } from "./useNow";
 
 type Mode = "consultoras" | "comunidad";
-/** `community` es la destacada, la que pinta el mapa. `cards` son las que se pueden votar abajo. */
-type Props = { polls: Poll[]; community: CommunityPoll | null; cards: CommunityPoll[]; at: number; initialDistrict?: string; aside?: ReactNode };
+/** `community` son las que se pueden ver en el mapa. `cards` son las tarjetas de abajo. */
+type Props = { polls: Poll[]; community: CommunityPoll[]; cards: CommunityPoll[]; at: number; initialDistrict?: string; aside?: ReactNode };
 
 const OFFICES = [["presidente", "Presidenciales 2027"], ["gobernador", "Gobernador 2027"]] as const;
 
@@ -35,7 +38,11 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
   const [chosen, setOffice] = useState<OfficeType | null>(null);
   const office = chosen ?? linked;
   const [pollId, setPollId] = useState<string>();
-  const live = useCommunityStats(community?.id);
+  const now = useNow(at);
+  const [communityId, setCommunityId] = useState<string>();
+  const options = pollsWithResults(community, now);
+  const shown = options.find((p) => p.id === communityId) ?? options[0];
+  const live = useCommunityStats(shown && !isExternal(shown) ? shown.id : undefined, shown && pollPhase(shown, now));
 
   const byDistrict = useMemo(() => {
     const m: Record<string, Poll[]> = {};
@@ -44,19 +51,18 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
   }, [polls, office]);
 
   const leaders = useMemo(() => {
+    if (mode === "comunidad") return shown ? communityLeaders(shown, live.stats ?? [], PROVINCES.map((p) => p.id)) : {};
     const out: Record<string, Leader | null> = {};
     for (const p of PROVINCES) {
-      if (mode === "consultoras") {
-        const latest = byDistrict[p.id]?.[0];
-        out[p.id] = latest ? leaderOf(pollBars(latest)) : null;
-      } else {
-        out[p.id] = community ? leaderOf(communityBars(community, live.stats ?? [], { district: p.id }).bars) : null;
-      }
+      const latest = byDistrict[p.id]?.[0];
+      out[p.id] = latest ? leaderOf(pollBars(latest)) : null;
     }
     return out;
-  }, [mode, byDistrict, community, live.stats]);
+  }, [mode, byDistrict, shown, live.stats]);
 
-  const legend = [...new Map(Object.values(leaders).flatMap((l) => (l ? [[l.label, l.color] as const] : [])))];
+  const legend = [...new Map(Object.values(leaders).flatMap((l) => (l && !l.general ? [[l.label, l.color] as const] : [])))];
+  const general = Object.values(leaders).find((l) => l?.general);
+  const empty = PROVINCES.some((p) => !leaders[p.id]);
   const governors = mode === "consultoras" && office === "gobernador";
   const list = byDistrict[district] ?? [];
   const poll = list.find((p) => p.id === pollId) ?? list[0];
@@ -91,9 +97,16 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
                 <span className="size-3 rounded-sm" style={{ backgroundColor: color }} /> {text}
               </li>
             ))}
-            <li className="flex items-center gap-1.5">
-              <span className="size-3 rounded-sm bg-[var(--map-empty)]" /> {mode === "consultoras" ? "Sin datos cargados" : "Sin votos"}
-            </li>
+            {general && (
+              <li className="flex items-center gap-1.5">
+                <span className="size-3 rounded-sm" style={{ backgroundColor: general.color, opacity: GENERAL_OPACITY }} /> {general.general}: {general.label}
+              </li>
+            )}
+            {empty && (
+              <li className="flex items-center gap-1.5">
+                <span className="size-3 rounded-sm bg-[var(--map-empty)]" /> {mode === "consultoras" ? "Sin datos cargados" : "Sin votos"}
+              </li>
+            )}
           </ul>
         </div>
 
@@ -115,10 +128,10 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
               <GovernorSummary byDistrict={byDistrict} onSelect={setDistrict} />
             ) : mode === "consultoras" ? (
               <PollDetailPanel district={district} office={office} polls={list} poll={poll} onPoll={setPollId} />
-            ) : community ? (
-              <CommunityResults poll={community} live={live} district={district} onDistrictChange={setDistrict} />
+            ) : shown ? (
+              <CommunityPanel polls={options} poll={shown} now={now} live={live} district={district} onPoll={setCommunityId} onDistrictChange={setDistrict} />
             ) : (
-              <p className="text-mute">No hay una votación destacada en este momento.</p>
+              <p className="text-mute">Todavía no hay votaciones con resultados para mostrar.</p>
             )}
             {slug && district !== initialDistrict && (
               <Link href={`/provincia/${slug}`} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-link underline underline-offset-4">
@@ -134,7 +147,7 @@ export function Explorer({ polls, community, cards, at, initialDistrict = "NAC",
         <section id="votar" className="mt-12">
           <h2 className={`wide text-3xl font-extrabold ${cards.length > 1 ? "" : "mx-auto max-w-2xl"}`}>Votá vos</h2>
           <p className={`mb-4 mt-1 text-mute ${cards.length > 1 ? "" : "mx-auto max-w-2xl"}`}>Un voto por dispositivo, anónimo y sin registro.</p>
-          <CommunityPollGrid polls={cards} at={at} shared={community ? { id: community.id, live, district, onDistrictChange: setDistrict } : undefined} />
+          <CommunityPollGrid polls={cards} at={at} shared={shown ? { id: shown.id, live, district, onDistrictChange: setDistrict } : undefined} />
         </section>
       )}
     </>

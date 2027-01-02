@@ -71,7 +71,7 @@ export default async function ProvincePage({ params }: PageProps<"/provincia/[sl
         Encuestas a Presidente y {role} 2027 en {province.name}
       </h1>
       <AdSlot slot="top" />
-      <Explorer polls={polls} community={featured[0] ?? null} cards={featured} at={feed.at} initialDistrict={province.id} aside={<BannerSlot slot="sidebar" />} />
+      <Explorer polls={polls} community={feed.polls} cards={featured} at={feed.at} initialDistrict={province.id} aside={<BannerSlot slot="sidebar" />} />
       <AdSlot slot="bottom" />
       <nav aria-label="Otras provincias" className="mt-12 border-t border-line pt-6">
         <h2 className="text-lg font-bold">Otras provincias</h2>

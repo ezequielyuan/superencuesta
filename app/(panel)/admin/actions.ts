@@ -338,8 +338,9 @@ export async function setCommunityActive(pollId: string, is_active: boolean) {
   return mutate(z.object({ id, is_active: bool }), { id: pollId, is_active }, (db, v) => db.from("community_polls").update({ is_active: v.is_active }).eq("id", v.id));
 }
 
-export async function setFeatured(pollId: string) {
-  return mutate(id, pollId, (db, v) => db.rpc("set_featured_poll", { p_id: v }));
+/** null: ninguna destacada. La función de la base lo acepta, aunque los tipos generados no lo digan. */
+export async function setFeatured(pollId: string | null) {
+  return mutate(id.nullable(), pollId, (db, v) => db.rpc("set_featured_poll", { p_id: v as string }));
 }
 
 export async function deleteCommunityPoll(pollId: string) {
